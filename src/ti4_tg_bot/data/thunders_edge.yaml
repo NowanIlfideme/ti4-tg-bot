@@ -1,0 +1,231 @@
+# Generated from the AsyncTI4 bot's data (github.com/AsyncTI4/TI4_map_generator_bot).
+# Notes:
+# - Tile 112 (legendary Mecatol Rex) replaces tile 18.
+# - The Crimson Rebellion's home is The Sorrow (94); Ahk Creuxx (118) is a separate piece.
+# - The Firmament (96, front side) flips to The Obsidian during the game.
+name: "Thunder's Edge"
+expansion: TE
+requires: []
+factions:
+  - name: "The Last Bastion"
+    wiki: "https://twilight-imperium.fandom.com/wiki/The_Last_Bastion"
+  - name: "The Ral Nel Consortium"
+    wiki: "https://twilight-imperium.fandom.com/wiki/The_Ral_Nel_Consortium"
+  - name: "The Crimson Rebellion"
+    wiki: "https://twilight-imperium.fandom.com/wiki/The_Crimson_Rebellion"
+  - name: "The Deepwrought Scholarate"
+    wiki: "https://twilight-imperium.fandom.com/wiki/The_Deepwrought_Scholarate"
+  - name: "The Firmament"
+    wiki: "https://twilight-imperium.fandom.com/wiki/The_Firmament"
+tiles:
+  mecatol:
+    number: 112
+    planets:
+      - name: "Mecatol Rex"
+        resources: 1
+        influence: 6
+        legendary: true
+  blue_tiles:
+    - number: 97
+      planets:
+        - name: "Faunus"
+          resources: 1
+          influence: 3
+          traits: [INDUSTRIAL]
+          techs: [GREEN]
+          legendary: true
+    - number: 98
+      planets:
+        - name: "Garbozia"
+          resources: 2
+          influence: 1
+          traits: [HAZARDOUS]
+          legendary: true
+    - number: 99
+      planets:
+        - name: "Emelpar"
+          resources: 0
+          influence: 2
+          traits: [CULTURAL]
+          legendary: true
+    - number: 100
+      planets:
+        - name: "Tempesta"
+          resources: 1
+          influence: 1
+          traits: [HAZARDOUS]
+          techs: [BLUE]
+          legendary: true
+    - number: 101
+      planets:
+        - name: "Olergodt"
+          resources: 2
+          influence: 1
+          traits: [HAZARDOUS, CULTURAL]
+          techs: [RED, YELLOW]
+    - number: 102
+      wormhole: ALPHA
+      planets:
+        - name: "Andeara"
+          resources: 1
+          influence: 1
+          traits: [INDUSTRIAL]
+          techs: [BLUE]
+    - number: 103
+      planets:
+        - name: "Vira-Pics III"
+          resources: 2
+          influence: 3
+          traits: [CULTURAL, HAZARDOUS]
+    - number: 104
+      planets:
+        - name: "Lesab"
+          resources: 2
+          influence: 1
+          traits: [INDUSTRIAL, HAZARDOUS]
+    - number: 105
+      planets:
+        - name: "New Terra"
+          resources: 1
+          influence: 1
+          traits: [INDUSTRIAL]
+          techs: [GREEN]
+        - name: "Tinnes"
+          resources: 2
+          influence: 1
+          traits: [INDUSTRIAL, HAZARDOUS]
+          techs: [GREEN]
+    - number: 106
+      planets:
+        - name: "Cresius"
+          resources: 0
+          influence: 1
+          traits: [HAZARDOUS]
+        - name: "Lazul Rex"
+          resources: 2
+          influence: 2
+          traits: [INDUSTRIAL, CULTURAL]
+    - number: 107
+      planets:
+        - name: "Tiamat"
+          resources: 1
+          influence: 2
+          traits: [CULTURAL]
+          techs: [YELLOW, YELLOW]
+        - name: "Hercalor"
+          resources: 1
+          influence: 0
+          traits: [INDUSTRIAL]
+    - number: 108
+      planets:
+        - name: "Kostboth"
+          resources: 0
+          influence: 1
+          traits: [CULTURAL]
+        - name: "Capha"
+          resources: 3
+          influence: 0
+          traits: [HAZARDOUS]
+    - number: 109
+      planets:
+        - name: "Bellatrix"
+          resources: 1
+          influence: 2
+          traits: [CULTURAL]
+        - name: "Tsion Station"
+          resources: 1
+          influence: 1
+          space_station: true
+    - number: 110
+      planets:
+        - name: "Horizon"
+          resources: 1
+          influence: 2
+          traits: [CULTURAL]
+        - name: "El'Nath"
+          resources: 2
+          influence: 0
+          traits: [HAZARDOUS]
+        - name: "Luthien VI"
+          resources: 3
+          influence: 1
+          traits: [HAZARDOUS]
+    - number: 111
+      planets:
+        - name: "Tarana"
+          resources: 1
+          influence: 2
+          traits: [CULTURAL, INDUSTRIAL]
+        - name: "Oluz Station"
+          resources: 1
+          influence: 1
+          space_station: true
+  red_tiles:
+    - number: 113
+      wormhole: BETA
+      anomalies: [GRAVITY_RIFT]
+    - number: 114
+      anomalies: [ENTROPIC_SCAR]
+    - number: 115
+      anomalies: [ASTEROID_FIELD]
+      planets:
+        - name: "Industrex"
+          resources: 2
+          influence: 0
+          traits: [INDUSTRIAL]
+          techs: [RED]
+          legendary: true
+    - number: 116
+      anomalies: [ENTROPIC_SCAR]
+      planets:
+        - name: "Lemox"
+          resources: 0
+          influence: 3
+          traits: [INDUSTRIAL]
+    - number: 117
+      anomalies: [ASTEROID_FIELD, GRAVITY_RIFT]
+      planets:
+        - name: "The Watchtower"
+          resources: 1
+          influence: 1
+          space_station: true
+  home_tiles:
+    - number: 92
+      race: "The Last Bastion"
+      anomalies: [NEBULA]
+      planets:
+        - name: "Ordinian"
+          resources: 0
+          influence: 0
+          legendary: true
+        - name: "Revelation"
+          resources: 1
+          influence: 2
+          space_station: true
+    - number: 93
+      race: "The Ral Nel Consortium"
+      planets:
+        - name: "Mez Lo Orz Fei Zsha"
+          resources: 2
+          influence: 1
+        - name: "Rep Lo Orz Qet"
+          resources: 1
+          influence: 3
+    - number: 94
+      race: "The Crimson Rebellion"
+      wormhole: EPSILON
+    - number: 95
+      race: "The Deepwrought Scholarate"
+      planets:
+        - name: "Ikatena"
+          resources: 4
+          influence: 4
+    - number: 96
+      race: "The Firmament"
+      planets:
+        - name: "Cronos"
+          resources: 2
+          influence: 1
+        - name: "Tallin"
+          resources: 1
+          influence: 2

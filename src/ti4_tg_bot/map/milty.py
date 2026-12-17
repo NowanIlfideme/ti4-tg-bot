@@ -16,7 +16,14 @@ from pydantic import (
 )
 from pydantic_core import ValidationError
 
-from ti4_tg_bot.data.models import Faction, Tile, TechSpecialty, TileSet, Wormhole
+from ti4_tg_bot.data.models import (
+    Faction,
+    Tile,
+    TechSpecialty,
+    TileColor,
+    TileSet,
+    Wormhole,
+)
 from ti4_tg_bot.map.hexes import HexCoord
 from ti4_tg_bot.map.ti4_map import TIMaybeMap, PlaceholderTile, TextMapAnnotation
 
@@ -64,7 +71,6 @@ class ApproxValue(BaseModel):
 
 SkipValues = dict[TechSpecialty, float]
 DEFAULT_SKIP_VALUES: SkipValues = {
-    TechSpecialty.NO_TECH: 0,
     TechSpecialty.RED: 0.1,
     TechSpecialty.YELLOW: 0.15,
     TechSpecialty.GREEN: 0.2,
@@ -94,7 +100,7 @@ def evaluate_tile(
             v_res += ri / 2
             v_inf += ii / 2
         # Misc calculation
-        v_misc += skip_values.get(planet.tech, 0.0)
+        v_misc += sum(skip_values.get(tech, 0.0) for tech in planet.techs)
     return ApproxValue(
         eff_resources=v_res,
         eff_influence=v_inf,
@@ -577,8 +583,8 @@ class SliceRebalancer(BaseModel):
             # Select random tiles
             t_small = rng.choice(smaller.tiles)
             t_large = rng.choice(larger.tiles)
-            # Skip red tiles (with 0 planets)... HACK: might not work for PoK
-            if (len(t_small.planets) == 0) or (len(t_large.planets) == 0):
+            # Only swap blue tiles (red tiles can have planets since PoK)
+            if (t_small.color != TileColor.BLUE) or (t_large.color != TileColor.BLUE):
                 continue
             # If they improve the metrics - swap them
             t_v_min = get_tile_quantity(t_small, qty_name)

@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 PATH_IMGS = Path(__file__).resolve().parents[3] / "data/tiles"
 PATH_LAYOUTS = Path(__file__).resolve().parents[3] / "data/layouts"
 
-MAP_STRING_REGEX = r"^\d{1,2}(?:\s\d{1,2}){35}$"
+MAP_STRING_REGEX = r"^\d{1,3}(?:\s\d{1,3}){35}$"
 
 
 class MapGenHelper(BaseModel):
@@ -62,7 +62,9 @@ class MapGenHelper(BaseModel):
             raise ValueError("Bad map string.")
 
         # Get spiral coord
-        tile_nums = [18] + [int(x) for x in map_string.split()]
+        tile_nums = [self.game_info.tiles.mecatol.number] + [
+            int(x) for x in map_string.split()
+        ]
         coord_to_num: dict[HexCoord, int] = {}
         for coord, tn in zip(get_spiral(), tile_nums):
             coord_to_num[coord] = tn

@@ -25,9 +25,10 @@ from aiogram.types import (
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from aiogram.utils.media_group import MediaGroupBuilder
 
-from ti4_tg_bot.data.models import Faction
+from ti4_tg_bot.data import GAME_PRESETS, load_game_info
+from ti4_tg_bot.data.models import Faction, GameInfo
 from ti4_tg_bot.map.annots import TextMapAnnotation
-from ti4_tg_bot.map.gen_helper import MapGenHelper
+from ti4_tg_bot.map.gen_helper import MAP_STRING_REGEX, MapGenHelper
 from ti4_tg_bot.map.milty import SliceRebalancer
 from ti4_tg_bot.map.ti4_map import TIMaybeMap, PlaceholderTile
 
@@ -48,7 +49,6 @@ r_lobby = Router()
 ChatID = int
 UserID = int
 
-MAP_STRING_REGEX = r"^\d{1,2}(?:\s\d{1,2}){35}$"
 DOWNSCALE_FACTOR = 2
 AVOID_REUPLOAD = False  # for now... TODO
 
@@ -114,12 +114,19 @@ def make_choices_kb(
 class GameCurrState(object):
     """Game state handler."""
 
-    def __init__(self, last_msg: Message, users: dict[UserID, User]) -> None:
+    def __init__(
+        self,
+        last_msg: Message,
+        users: dict[UserID, User],
+        game_info: GameInfo | None = None,
+    ) -> None:
         # Stuff
         self.last_msg = last_msg
         self.users = dict(users)
         #
         self.mgh = MapGenHelper()
+        if game_info is not None:
+            self.mgh.game_info = game_info
         self.queues: dict[UserID, asyncio.Queue[str]] = {}
         # State
         self.locations: dict[UserID, str] = {}
@@ -316,7 +323,14 @@ class GlobalBackend(object):
             del self.lobby_users[chat_id]
             # await game.start_game(leader=user)
 
-            # TEST choice
+            # Choose which expansions to play with
+            preset = await game.request_choice(
+                user,
+                "Which expansions are you playing with?",
+                list(GAME_PRESETS),
+                max_width=2,
+            )
+            game.mgh.game_info = load_game_info(GAME_PRESETS[preset])
 
             choice = await game.request_choice(user, FLOW_MSG, ["A", "B", "C"])
             if choice == "A":
@@ -574,7 +588,10 @@ class GlobalBackend(object):
         # Select how many factions to add
         opts_n_factions = range(6, len(gen.game_info.factions) + 1)
         choice_raw_n_factions = await game.request_choice(
-            leader, "How many factions to add?", [str(x) for x in opts_n_factions]
+            leader,
+            "How many factions to add?",
+            [str(x) for x in opts_n_factions],
+            max_width=6,
         )
         choice_n_factions = int(choice_raw_n_factions)
 
@@ -787,12 +804,21 @@ async def set_map_string(message: Message):
     qq = game.queues.get(user.id)
     if qq is None:
         return
-    map_str = message.text.lstrip("/mapstr ").strip()
-    if re.match(MAP_STRING_REGEX, map_str):
-        await message.answer("Map string accepted.")
-        await qq.put(map_str)
-    else:
+    map_str = message.text.removeprefix("/mapstr").strip()
+    if not re.match(MAP_STRING_REGEX, map_str):
         await message.answer("Improper map string, ignoring.")
+        return
+    tileset = game.mgh.game_info.tiles
+    known = {t.number for t in tileset.all_tiles} | {0}
+    unknown = sorted({int(x) for x in map_str.split()} - known)
+    if unknown:
+        await message.answer(
+            "Map string uses tiles not in the selected expansions: "
+            + ", ".join(str(x) for x in unknown)
+        )
+        return
+    await message.answer("Map string accepted.")
+    await qq.put(map_str)
 
 
 @r_lobby.message(CommandStart())

@@ -3,7 +3,7 @@
 from typing_extensions import Annotated
 from pydantic import BaseModel, Field, TypeAdapter, FieldValidationInfo, field_validator
 
-from ti4_tg_bot.data.models import GameInfo
+from ti4_tg_bot.data.models import MECATOL_TILE_NUMBERS, GameInfo, Tile
 from .annots import TextMapAnnotation
 from .hexes import HexCoord
 from .ti4_map import TIMaybeMap, PlaceholderTile
@@ -52,7 +52,7 @@ class TILayout(BaseModel):
 
     def to_maybe_map(self, game_info: GameInfo) -> TIMaybeMap:
         """Convert to map."""
-        cells = {}
+        cells: dict[HexCoord, Tile | PlaceholderTile] = {}
         annotations: list[TextMapAnnotation] = []
         num_to_tile = {x.number: x for x in game_info.tiles.all_tiles}
         # Set free tiles
@@ -72,7 +72,11 @@ class TILayout(BaseModel):
             )
         # Set fixed tiles
         for coord, tile_num in self.fixed_tiles.items():
-            cells[coord] = num_to_tile[tile_num]
+            if tile_num in MECATOL_TILE_NUMBERS:
+                # Use whichever Mecatol Rex the selected expansions provide
+                cells[coord] = game_info.tiles.mecatol
+            else:
+                cells[coord] = num_to_tile[tile_num]
         return TIMaybeMap(cells=cells, annotations=annotations)
 
 
