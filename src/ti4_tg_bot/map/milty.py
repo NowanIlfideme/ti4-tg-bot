@@ -4,7 +4,7 @@ import logging
 from collections import Counter
 from pathlib import Path
 from random import Random
-from typing import Annotated, Any, Literal, cast
+from typing import Annotated, Any, Literal
 
 from PIL.Image import Image
 from pydantic import (
@@ -450,10 +450,10 @@ class MiltyDraftState(BaseModel):
             )
         for i, fac, home in fac_tuples:
             mmap = TIMaybeMap(
-                cells={(0, 0, 0): home},  # type: ignore
+                cells={HexCoord(root=(0, 0, 0)): home},
                 annotations=[
                     TextMapAnnotation(
-                        cell=(0, 0, 0),  # type: ignore
+                        cell=HexCoord(root=(0, 0, 0)),
                         offset=(0, 250),
                         text=fac.name,
                         font_size=50,
@@ -611,7 +611,6 @@ class SliceRebalancer(BaseModel):
         to_fix: list[QtyName] = list(thresh_map)
         rng.shuffle(to_fix)
         for qty_name in to_fix:
-            qty_name: QtyName = cast(QtyName, qty_name)
             sl_order = sorted(
                 slices,
                 key=lambda x: get_slice_quantity(

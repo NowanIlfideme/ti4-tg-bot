@@ -1,8 +1,10 @@
 """Main logic."""
 
 import asyncio
+from collections.abc import Coroutine
 from datetime import UTC, datetime
 from random import Random
+from typing import Any
 
 from aiogram import Bot, Router
 from aiogram.enums import ChatType
@@ -60,7 +62,8 @@ cmds: dict[str, BotCommand] = {
 class PrivateOnly(Filter):
     """Only allow commands in private."""
 
-    async def __call__(self, message: Message) -> bool:
+    # aiogram declares `Filter.__call__` as a callable attribute for type checkers
+    async def __call__(self, message: Message) -> bool:  # ty: ignore[incompatible-mutable-override]
         if not isinstance(message, Message):
             return False
         return message.chat.type in [ChatType.PRIVATE]
@@ -69,7 +72,8 @@ class PrivateOnly(Filter):
 class GroupOnly(Filter):
     """Only allow commands in groups."""
 
-    async def __call__(self, message: Message) -> bool:
+    # aiogram declares `Filter.__call__` as a callable attribute for type checkers
+    async def __call__(self, message: Message) -> bool:  # ty: ignore[incompatible-mutable-override]
         if not isinstance(message, Message):
             return False
         return message.chat.type in [ChatType.GROUP, ChatType.SUPERGROUP]
@@ -82,7 +86,8 @@ class InLobby(Filter):
         super().__init__()
         self.state = state
 
-    async def __call__(self, message: Message) -> bool:
+    # aiogram declares `Filter.__call__` as a callable attribute for type checkers
+    async def __call__(self, message: Message) -> bool:  # ty: ignore[incompatible-mutable-override]
         if not isinstance(message, Message):
             return False
         chat_id = message.chat.id
@@ -123,6 +128,8 @@ async def show_status(message: Message) -> None:
 async def cmd_group_start(message: Message, bot: Bot) -> None:
     """Start a new game."""
     chat_id = message.chat.id
+    if message.from_user is None:
+        return
     uid = message.from_user.id
 
     # Check for existing game
@@ -176,6 +183,8 @@ async def cmd_cancel(message: Message) -> None:
 async def cmd_join(message: Message) -> None:
     """Join the current game."""
     chat_id = message.chat.id
+    if message.from_user is None:
+        return
     uid = message.from_user.id
 
     room = state.rooms[chat_id]
@@ -189,6 +198,8 @@ async def cmd_join(message: Message) -> None:
 async def cmd_leave(message: Message) -> None:
     """Leave the current game."""
     chat_id = message.chat.id
+    if message.from_user is None:
+        return
     uid = message.from_user.id
 
     room = state.rooms[chat_id]
@@ -301,7 +312,9 @@ async def ask_selection(
 @router.message(PrivateOnly())
 async def pm_get_msg(message: Message):
     """Add stuff to message."""
-    uid = message.from_user.id  # noqa
+    if message.from_user is None:
+        return
+    uid = message.from_user.id
     queue = state.queues.get(uid)
     if queue is None:
         return
@@ -350,7 +363,7 @@ async def cmd_create_secret_only_pick(message: Message, bot: Bot) -> None:
 
     # Ask users to select stuff
     # NEW: It's now in parallel!
-    sel_futures: list[asyncio.Future] = []
+    sel_futures: list[Coroutine[Any, Any, str]] = []
     for negative_i, uid in list(enumerate(user_order)):  # reversed order
         i = len(user_order) - 1 - negative_i
         i_low = i * n_per
@@ -390,7 +403,6 @@ async def cmd_create_secret_only_pick(message: Message, bot: Bot) -> None:
 async def cmd_create_public_pick_ban(message: Message, bot: Bot) -> None:
     """Create a game setup."""
     chat_id = message.chat.id
-    uid = message.from_user.id  # noqa
     room = state.rooms[chat_id]
     if len(room.users) < MIN_PLAYERS:
         await message.answer(f"Need at least {MIN_PLAYERS} players; some should /join")

@@ -357,7 +357,7 @@ class GlobalBackend(object):
         map_grp = MediaGroupBuilder(caption="Map Options")
         for mp, fsif in map_pairs:
             map_grp.add_photo(fsif)
-        await msg.answer_media_group(media=map_grp.build())
+        await msg.answer_media_group(media=[*map_grp.build()])
         await msg.answer_poll(
             "Choose a map.",
             options=[f"Map {i + 1}" for i in range(N_MAPS)],
@@ -737,7 +737,7 @@ class GlobalBackend(object):
 
             # Send media group
             media_messages = await msg.answer_media_group(
-                media=media_group.build(),
+                media=[*media_group.build()],
                 disable_notification=True,
             )
             if AVOID_REUPLOAD:
@@ -779,7 +779,7 @@ class GlobalBackend(object):
         result_mg.add_photo(
             prep_map_img(map_title="Final Map", filename=f"{chat_id}/map_final.png")
         )
-        await msg.answer_media_group(result_mg.build())
+        await msg.answer_media_group([*result_mg.build()])
         # One more, to avoid exiting the loop while still uploading
         await msg.answer("Have fun!")
 

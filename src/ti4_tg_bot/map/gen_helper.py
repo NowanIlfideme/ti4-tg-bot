@@ -141,7 +141,7 @@ class MapGenHelper(BaseModel):
         if map_title is not None:
             anns.append(
                 TextMapAnnotation(
-                    cell=(0, 0, 0),  # type: ignore
+                    cell=HexCoord(root=(0, 0, 0)),
                     text=map_title,
                     font_size=120,
                     offset=(0, -200),

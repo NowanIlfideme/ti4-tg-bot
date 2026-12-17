@@ -104,12 +104,14 @@ class YamlTILayout(BaseModel):
     def fix_layout(self) -> TILayout:
         """Convert to proper layout."""
         fixed_tiles = {to_coord(ft.at): ft.number for ft in self.fixed_tiles}
-        home_tiles = []
-        for ht in self.home_tiles:
+        home_tiles: list[CoordWithAnnotation] = []
+        for i, ht in enumerate(self.home_tiles):
             if isinstance(ht, CoordWithAnnotation):
                 home_tiles.append(ht)
-            else:
-                home_tiles.append(to_coord(ht))
+            else:  # bare coordinate: name homes A, B, C, ...
+                home_tiles.append(
+                    CoordWithAnnotation(at=to_coord(ht), name=chr(ord("A") + i))
+                )
         free_tiles = [to_coord(ft) for ft in self.free_tiles]
         return TILayout(
             name=self.name,

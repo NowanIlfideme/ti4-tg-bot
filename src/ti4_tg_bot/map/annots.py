@@ -1,6 +1,7 @@
 """Map annotations."""
 
 from abc import abstractmethod
+from math import ceil
 from pathlib import Path
 
 from PIL.Image import Image
@@ -54,8 +55,8 @@ class TextMapAnnotation(MapAnnotation):
 
         font = truetype(FONT_PATH, size=font_size)
         _, _, w_txt, h_txt = font.getbbox(self.text)  # left top corner
-        w = w_txt + rect_radius * 2
-        h = h_txt + rect_radius * 2
+        w = ceil(w_txt) + rect_radius * 2
+        h = ceil(h_txt) + rect_radius * 2
         img = new_img(
             "RGBA",
             size=(w, h),

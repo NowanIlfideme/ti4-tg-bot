@@ -146,7 +146,11 @@ class MapGenerator(BaseModel):
             params=req.as_request(),
         )
         soup = bs4.BeautifulSoup(gen_resp.content, "html.parser")
-        gal_path = soup.img.get("src")[1:]
+        img_tag = soup.find("img")
+        src = img_tag.get("src") if isinstance(img_tag, bs4.Tag) else None
+        if not isinstance(src, str):
+            raise RuntimeError("Map generator response has no galaxy image.")
+        gal_path = src[1:]
         gal_resp = requests.get(f"{self.base_url}{gal_path}")
         img = Image.open(BytesIO(gal_resp.content))
         return img

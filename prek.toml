@@ -27,11 +27,8 @@ hooks = [
         "python",
         "pyi",
     ] },
-    # Existing code still has type errors; run manually with `uv run prek run ty -a --hook-stage manual`
     { id = "ty", name = "ty check", entry = "uv run --frozen ty check", language = "system", types_or = [
         "python",
         "pyi",
-    ], pass_filenames = false, stages = [
-        "manual",
-    ] },
+    ], pass_filenames = false },
 ]
