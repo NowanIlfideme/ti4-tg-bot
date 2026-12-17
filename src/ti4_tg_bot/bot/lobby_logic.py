@@ -1,13 +1,13 @@
 """Logic for registering, entering and leaving lobbies."""
 
 import asyncio
-import tempfile
 import logging
-from pathlib import Path
-from random import Random
+import re
+import tempfile
 from datetime import datetime
 from io import BytesIO
-import re
+from pathlib import Path
+from random import Random
 
 from aiogram import F, Router
 from aiogram.filters import Command, CommandStart
@@ -17,10 +17,10 @@ from aiogram.types import (
     BotCommand,
     BufferedInputFile,
     CallbackQuery,
-    Message,
-    User,
     Chat,
     FSInputFile,
+    Message,
+    User,
 )
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from aiogram.utils.media_group import MediaGroupBuilder
@@ -30,7 +30,7 @@ from ti4_tg_bot.data.models import Faction, GameInfo
 from ti4_tg_bot.map.annots import TextMapAnnotation
 from ti4_tg_bot.map.gen_helper import MAP_STRING_REGEX, MapGenHelper
 from ti4_tg_bot.map.milty import SliceRebalancer
-from ti4_tg_bot.map.ti4_map import TIMaybeMap, PlaceholderTile
+from ti4_tg_bot.map.ti4_map import PlaceholderTile, TIMaybeMap
 
 logger = logging.getLogger(__name__)
 
@@ -353,20 +353,20 @@ class GlobalBackend(object):
         # Generate and choose map...
         N_MAPS = 3
         await game.last_msg.answer("Generating map...")
-        map_pairs = [game.generate_map(f"map_{i+1}") for i in range(N_MAPS)]
+        map_pairs = [game.generate_map(f"map_{i + 1}") for i in range(N_MAPS)]
         map_grp = MediaGroupBuilder(caption="Map Options")
         for mp, fsif in map_pairs:
             map_grp.add_photo(fsif)
         await msg.answer_media_group(media=map_grp.build())
         await msg.answer_poll(
             "Choose a map.",
-            options=[f"Map {i+1}" for i in range(N_MAPS)],
+            options=[f"Map {i + 1}" for i in range(N_MAPS)],
             is_anonymous=False,
         )
         sel_map_name = await game.request_choice(
             leader,
             "Which map was selected in the poll?",
-            [f"Map {i+1}" for i in range(N_MAPS)],
+            [f"Map {i + 1}" for i in range(N_MAPS)],
         )
         sel_map: int = int(sel_map_name[4:]) - 1
 
@@ -388,7 +388,7 @@ class GlobalBackend(object):
         await msg.answer(
             "\n".join(
                 ["Player order:"]
-                + [f"{i+1}. {user_att(u)}" for i, u in enumerate(user_order)]
+                + [f"{i + 1}. {user_att(u)}" for i, u in enumerate(user_order)]
             )
         )
 
@@ -457,7 +457,9 @@ class GlobalBackend(object):
             )
             # Add info
             fac_o = f'<a href="{fac.wiki}">{fac.name}</a>'
-            lines.append(f"{i+1}. {user_att(user)} at {loc} playing as <b>{fac_o}</b>")
+            lines.append(
+                f"{i + 1}. {user_att(user)} at {loc} playing as <b>{fac_o}</b>"
+            )
         lines.append("Have fun! Use /start to create a new lobby, if necessary.")
         # Save map file
         tmpdir = tempfile.TemporaryDirectory().__enter__()  # yeah I know, sue me
@@ -494,7 +496,7 @@ class GlobalBackend(object):
         await msg.answer(
             "\n".join(
                 ["Player order:"]
-                + [f"{i+1}. {user_att(u)}" for i, u in enumerate(user_order)]
+                + [f"{i + 1}. {user_att(u)}" for i, u in enumerate(user_order)]
             )
         )
 
@@ -563,7 +565,9 @@ class GlobalBackend(object):
             )
             # Add info
             fac_o = f'<a href="{fac.wiki}">{fac.name}</a>'
-            lines.append(f"{i+1}. {user_att(user)} at {loc} playing as <b>{fac_o}</b>")
+            lines.append(
+                f"{i + 1}. {user_att(user)} at {loc} playing as <b>{fac_o}</b>"
+            )
         lines.append("Have fun! Use /start to create a new lobby, if necessary.")
         # Save map file
         tmpdir = tempfile.TemporaryDirectory().__enter__()  # yeah I know, sue me
@@ -583,7 +587,6 @@ class GlobalBackend(object):
 
         # Prepare map generator
         gen = game.mgh
-        tileset = gen.game_info.tiles
 
         # Select how many factions to add
         opts_n_factions = range(6, len(gen.game_info.factions) + 1)
@@ -602,7 +605,7 @@ class GlobalBackend(object):
         map_seed = rng.randint(1, 123456789)
         logger.info(f"Main seed: {seed}")
         logger.info(f"Map seed: {map_seed}")
-        last_msg = await msg.answer(f"Map seed: {map_seed}\nGenerating draft...")
+        await msg.answer(f"Map seed: {map_seed}\nGenerating draft...")
 
         # Create order
         n_players = len(game.users)
@@ -677,9 +680,9 @@ class GlobalBackend(object):
             player_info: list[str] = []
             for i, u in enumerate(user_order):
                 if i == current_player_num:
-                    pi_str = f"{i+1}. <b>{user_att(u)}</b>:"
+                    pi_str = f"{i + 1}. <b>{user_att(u)}</b>:"
                 else:
-                    pi_str = f"{i+1}. {u.full_name}:"
+                    pi_str = f"{i + 1}. {u.full_name}:"
                 pi_fac = draft_state.player_factions.get(i)
                 if pi_fac is not None:
                     pi_str += f" as <i>{draft_state.factions[pi_fac].name}</i>"

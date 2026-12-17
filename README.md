@@ -20,11 +20,18 @@ It should work on Linux x86 and ARM environments.
 
 ### Native
 
-For running outside of docker, install `mamba` or `conda` (I recommend `mamba-forge`).
+For running outside of docker, install [`uv`](https://docs.astral.sh/uv/).
 
-Run `mamba env create` / `conda env create` to create the environment.
+Run `uv sync --all-extras` to create the environment,
+then run the bot with `uv run ti4tg`.
 
-You can run the bot with `ti4tg` or `python -m ti4_tg_bot.main`
+## Development
+
+- Lint and format with `uv run ruff check --fix` and `uv run ruff format`.
+- Type check with `uv run ty check`.
+- Git hooks are managed by [prek](https://prek.j178.dev): run `uv run prek install` once.
+
+The package version comes from git tags (via `hatch-vcs`), e.g. tag `v0.2.0` to release `0.2.0`.
 
 ## Game Content
 

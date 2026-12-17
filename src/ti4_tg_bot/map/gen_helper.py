@@ -3,7 +3,7 @@
 import logging
 import re
 from pathlib import Path
-from random import Random, shuffle
+from random import Random
 from typing import Literal
 
 from PIL.Image import Image
@@ -16,7 +16,7 @@ from ti4_tg_bot.map.annots import TextMapAnnotation
 from ti4_tg_bot.map.hexes import HexCoord, get_spiral
 from ti4_tg_bot.map.milty import MiltyDraftState, SliceRebalancer
 from ti4_tg_bot.map.ti4_layout import TILayout, YamlTILayout
-from ti4_tg_bot.map.ti4_map import TIMaybeMap, PlaceholderTile
+from ti4_tg_bot.map.ti4_map import PlaceholderTile, TIMaybeMap
 
 logger = logging.getLogger(__name__)
 

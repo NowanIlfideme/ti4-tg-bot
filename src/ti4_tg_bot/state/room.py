@@ -1,6 +1,7 @@
 """Model for rooms."""
 
 from asyncio import Queue
+
 from pydantic import BaseModel
 
 ChatID = int

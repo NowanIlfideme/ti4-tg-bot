@@ -3,10 +3,8 @@
 from PIL.Image import Image
 from PIL.Image import new as img_new
 
-
 from .annots import TextMapAnnotation
 from .hexes import HexField
-
 
 BBoxInt = tuple[int, int, int, int]
 """Bounding box: (left, upper, right, lower)."""

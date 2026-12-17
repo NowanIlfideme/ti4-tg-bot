@@ -2,11 +2,12 @@
 
 from pathlib import Path
 
-from pydantic import BaseModel
 from PIL.Image import Image
 from PIL.Image import open as open_img
+from pydantic import BaseModel
 
 from ti4_tg_bot.data.models import Tile
+
 from .annots import TextMapAnnotation
 from .hexes import HexField
 from .images import HexImageField

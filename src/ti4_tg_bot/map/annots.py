@@ -3,12 +3,11 @@
 from abc import abstractmethod
 from pathlib import Path
 
-from pydantic import BaseModel
-
 from PIL.Image import Image
 from PIL.Image import new as new_img
 from PIL.ImageDraw import Draw
 from PIL.ImageFont import truetype
+from pydantic import BaseModel
 
 from .hexes import HexCoord
 

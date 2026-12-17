@@ -1,17 +1,19 @@
-FROM condaforge/mambaforge:latest
+FROM ghcr.io/astral-sh/uv:python3.10-bookworm-slim
 
-RUN apt-get update -y && apt-get install build-essential g++ gcc gcc-arm-linux-gnueabi -y
+# git lets hatch-vcs derive the version from the copied .git directory
+RUN apt-get update -y && apt-get install -y --no-install-recommends git \
+    && rm -rf /var/lib/apt/lists/*
 
-RUN mkdir /ti4-tg-bot
-COPY . /ti4-tg-bot
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy
 
-# todo - mamba env create, set default, etc
 WORKDIR /ti4-tg-bot
-RUN mamba env create --name ti4-bot
 
-RUN echo "source activate ti4-bot" > ~/.bashrc
+# Install dependencies first, for better layer caching
+COPY pyproject.toml uv.lock .python-version ./
+RUN uv sync --locked --no-dev --all-extras --no-install-project
 
-# Make RUN commands use `bash --login`:
-SHELL ["conda", "run", "--no-capture-output", "-n", "ti4-bot", "/bin/bash", "-c"]
+COPY . .
+RUN uv sync --locked --no-dev --all-extras
 
-ENTRYPOINT ["conda", "run", "--no-capture-output", "-n", "ti4-bot", "ti4tg"]
+ENTRYPOINT ["uv", "run", "--no-sync", "ti4tg"]

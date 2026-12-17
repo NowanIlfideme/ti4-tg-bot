@@ -11,22 +11,21 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
-    field_validator,
     FieldValidationInfo,
+    field_validator,
 )
 from pydantic_core import ValidationError
 
 from ti4_tg_bot.data.models import (
     Faction,
-    Tile,
     TechSpecialty,
+    Tile,
     TileColor,
     TileSet,
     Wormhole,
 )
 from ti4_tg_bot.map.hexes import HexCoord
-from ti4_tg_bot.map.ti4_map import TIMaybeMap, PlaceholderTile, TextMapAnnotation
-
+from ti4_tg_bot.map.ti4_map import PlaceholderTile, TextMapAnnotation, TIMaybeMap
 
 logger = logging.getLogger(__name__)
 

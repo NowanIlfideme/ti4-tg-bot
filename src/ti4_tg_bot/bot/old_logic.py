@@ -1,15 +1,15 @@
 """Main logic."""
 
+import asyncio
 from datetime import datetime
 from random import Random
 
-import asyncio
 from aiogram import Bot, Router
 from aiogram.enums import ChatType
+from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 from aiogram.filters import Command, Filter
-from aiogram.types import Message, User, BotCommand
+from aiogram.types import BotCommand, Message, User
 from aiogram.utils.keyboard import ReplyKeyboardBuilder
-from aiogram.exceptions import TelegramForbiddenError, TelegramBadRequest
 
 from ti4_tg_bot.data import base_game
 from ti4_tg_bot.state.room import GlobalState, Room, UserID
@@ -337,7 +337,7 @@ async def cmd_create_secret_only_pick(message: Message, bot: Bot) -> None:
     order_names = [f"{get_at(x.user)}" for x in order_mems]
     await message.answer(
         "Play Order:\n"
-        + "\n".join([f"{i+1}. {nm}" for i, nm in enumerate(order_names)])
+        + "\n".join([f"{i + 1}. {nm}" for i, nm in enumerate(order_names)])
     )
 
     # Select game mode
@@ -378,7 +378,7 @@ async def cmd_create_secret_only_pick(message: Message, bot: Bot) -> None:
         fac_o = f'<a href="{fac_link}">{fac}</a>'
         loc = "(no location)"
         loc_o = f" at <b>{loc}</b>" if USE_LOCATION else ""
-        msg.append(f"{i+1}. {uname} as <b>{fac_o}</b>{loc_o}")
+        msg.append(f"{i + 1}. {uname} as <b>{fac_o}</b>{loc_o}")
 
     # Close game state
     msg.append("Have fun! Use /start to create a new one.")
@@ -415,7 +415,7 @@ async def cmd_create_public_pick_ban(message: Message, bot: Bot) -> None:
     order_names = [f"{get_at(x.user)}" for x in order_mems]
     await message.answer(
         "Choosing Order:\n"
-        + "\n".join([f"{i+1}. {nm}" for i, nm in enumerate(order_names)])
+        + "\n".join([f"{i + 1}. {nm}" for i, nm in enumerate(order_names)])
     )
 
     # Select game mode
@@ -477,7 +477,7 @@ async def cmd_create_public_pick_ban(message: Message, bot: Bot) -> None:
         fac_o = f'<a href="{fac_link}">{fac}</a>'
         loc = "(no location)"
         loc_o = f" at <b>{loc}</b>" if USE_LOCATION else ""
-        msg.append(f"{i+1}. {uname} banned {ban_i}, playing as <b>{fac_o}</b>{loc_o}")
+        msg.append(f"{i + 1}. {uname} banned {ban_i}, playing as <b>{fac_o}</b>{loc_o}")
 
     # Close game state
     msg.append("Have fun! Use /start to create a new one.")
@@ -514,7 +514,7 @@ async def cmd_create_public_ban_pick(message: Message, bot: Bot) -> None:
     order_names = [f"{get_at(x.user)}" for x in order_mems]
     await message.answer(
         "Choosing Order:\n"
-        + "\n".join([f"{i+1}. {nm}" for i, nm in enumerate(order_names)])
+        + "\n".join([f"{i + 1}. {nm}" for i, nm in enumerate(order_names)])
     )
 
     # Select game mode
@@ -564,7 +564,7 @@ async def cmd_create_public_ban_pick(message: Message, bot: Bot) -> None:
         fac_o = f'<a href="{fac_link}">{fac}</a>'
         loc = "(no location)"
         loc_o = f" at <b>{loc}</b>" if USE_LOCATION else ""
-        msg.append(f"{i+1}. {uname} playing as <b>{fac_o}</b>{loc_o}")
+        msg.append(f"{i + 1}. {uname} playing as <b>{fac_o}</b>{loc_o}")
 
     # Close game state
     msg.append("Have fun! Use /start to create a new one.")

@@ -1,13 +1,13 @@
 """Layout for a TI4 map (to generate)."""
 
+from pydantic import BaseModel, Field, FieldValidationInfo, TypeAdapter, field_validator
 from typing_extensions import Annotated
-from pydantic import BaseModel, Field, TypeAdapter, FieldValidationInfo, field_validator
 
 from ti4_tg_bot.data.models import MECATOL_TILE_NUMBERS, GameInfo, Tile
+
 from .annots import TextMapAnnotation
 from .hexes import HexCoord
-from .ti4_map import TIMaybeMap, PlaceholderTile
-
+from .ti4_map import PlaceholderTile, TIMaybeMap
 
 N_MIN_PLAYERS = 1  # FIXME at least 3 players
 

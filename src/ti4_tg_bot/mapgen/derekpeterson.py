@@ -6,14 +6,13 @@ Later I can just add the C++ code, call it locally, then read from the JSON.
 But it was easier to scrape the site and offload stuff to keep this package pure Python.
 """
 
+from io import BytesIO
 from typing import Annotated, Literal
 
-import requests
 import bs4
-from io import BytesIO
+import requests
 from PIL import Image
 from pydantic import BaseModel, Field, HttpUrl, validator
-
 
 __all__ = ["MapGenerator", "MapGenRequest"]
 

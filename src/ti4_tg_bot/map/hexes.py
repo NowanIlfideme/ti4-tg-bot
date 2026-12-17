@@ -1,10 +1,10 @@
 """Hexagonal map definition."""
 
 from math import sqrt
-from typing import Any, Generic, TypeVar, Literal
+from typing import Any, Generic, Literal, TypeVar
 
+from pydantic import BaseModel, Field, RootModel, computed_field, model_validator
 from typing_extensions import Annotated
-from pydantic import BaseModel, RootModel, model_validator, Field, computed_field
 
 
 class HexCoord(RootModel[tuple[int, int, int]]):
