@@ -1,6 +1,6 @@
 """Layout for a TI4 map (to generate)."""
 
-from pydantic import BaseModel, Field, FieldValidationInfo, TypeAdapter, field_validator
+from pydantic import BaseModel, Field, TypeAdapter, ValidationInfo, field_validator
 from typing_extensions import Annotated
 
 from ti4_tg_bot.data.models import MECATOL_TILE_NUMBERS, GameInfo, Tile
@@ -42,7 +42,7 @@ class TILayout(BaseModel):
     @field_validator("home_tiles", mode="after")
     @classmethod
     def _check_home_tiles(
-        cls, v: list[HexCoord], info: FieldValidationInfo
+        cls, v: list[HexCoord], info: ValidationInfo
     ) -> list[HexCoord]:
         """Ensure home tiles are correct."""
         players = info.data["players"]
@@ -122,7 +122,7 @@ class YamlTILayout(BaseModel):
     @field_validator("home_tiles", mode="after")
     @classmethod
     def _check_home_tiles(
-        cls, v: list[CoordLike], info: FieldValidationInfo
+        cls, v: list[CoordLike], info: ValidationInfo
     ) -> list[CoordLike]:
         """Ensure home tiles are correct."""
         players = info.data["players"]

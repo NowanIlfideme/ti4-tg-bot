@@ -4,7 +4,7 @@ import asyncio
 import logging
 import re
 import tempfile
-from datetime import datetime
+from datetime import UTC, datetime
 from io import BytesIO
 from pathlib import Path
 from random import Random
@@ -377,7 +377,7 @@ class GlobalBackend(object):
 
         # Create random order
         # Set seed and RNG
-        seed = int(datetime.utcnow().timestamp() * 1000)
+        seed = int(datetime.now(UTC).timestamp() * 1000)
         rng = Random(seed)
         logger.info(f"Using seed: {seed}")
         # await msg.answer_dice()
@@ -485,7 +485,7 @@ class GlobalBackend(object):
 
         # Create random order
         # Set seed and RNG
-        seed = int(datetime.utcnow().timestamp() * 1000)
+        seed = int(datetime.now(UTC).timestamp() * 1000)
         rng = Random(seed)
         logger.info(f"Using seed: {seed}")
         # await msg.answer_dice()
@@ -600,7 +600,7 @@ class GlobalBackend(object):
 
         # Create random order
         # Set seed and RNG
-        seed = int(datetime.utcnow().timestamp() * 1000)
+        seed = int(datetime.now(UTC).timestamp() * 1000)
         rng = Random(seed)
         map_seed = rng.randint(1, 123456789)
         logger.info(f"Main seed: {seed}")

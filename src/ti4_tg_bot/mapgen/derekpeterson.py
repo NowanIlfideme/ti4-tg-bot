@@ -12,7 +12,14 @@ from typing import Annotated, Literal
 import bs4
 import requests
 from PIL import Image
-from pydantic import BaseModel, Field, HttpUrl, validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    HttpUrl,
+    ValidationInfo,
+    field_validator,
+)
 
 __all__ = ["MapGenerator", "MapGenRequest"]
 
@@ -41,8 +48,7 @@ _RACE_ORDER = [
 class MapGenRequest(BaseModel):
     """Map generation request."""
 
-    class Config:
-        validate_all = True
+    model_config = ConfigDict(validate_default=True)
 
     n_players: Annotated[int, Field(ge=3, le=6)] = 6
     layout: str = "../res/layouts/standard_hex.json"  # FIXME uhh
@@ -79,7 +85,8 @@ class MapGenRequest(BaseModel):
 
     # Foo
 
-    @validator("races", pre=True)
+    @field_validator("races", mode="before")
+    @classmethod
     def _foo(cls, v: list | None) -> list | None:
         if v is None:
             return None
@@ -94,8 +101,10 @@ class MapGenRequest(BaseModel):
                 raise ValueError(f"Unknown race: {xi}")
         return res
 
-    @validator("races")
-    def _chk_race_qty(cls, v: list | None, values: dict) -> list | None:
+    @field_validator("races", mode="after")
+    @classmethod
+    def _chk_race_qty(cls, v: list | None, info: ValidationInfo) -> list | None:
+        values = info.data
         rsm = values.get("race_selection_method", "dummy_homes")
         if v is None:
             if rsm == "chosen":
@@ -111,13 +120,13 @@ class MapGenRequest(BaseModel):
     # Convert to request
 
     def as_request(self) -> dict:
-        x_params = self.dict(exclude_none=True)
+        x_params = self.model_dump(exclude_none=True)
         for k, v in x_params.items():
             if v is False:
                 x_params[k] = "false"
             elif v is True:
                 x_params[k] = "true"
-        if x_params["races"] is not None:
+        if x_params.get("races") is not None:
             x_params["races"] = " ".join([str(x + 1) for x in x_params["races"]])
         return x_params
 
@@ -125,16 +134,16 @@ class MapGenRequest(BaseModel):
 class MapGenerator(BaseModel):
     """Map generator API."""
 
-    base_url: HttpUrl = "https://ti4-map-generator.derekpeterson.ca"
+    base_url: HttpUrl = HttpUrl("https://ti4-map-generator.derekpeterson.ca")
     req_path: str = "/cgi-bin/ti4-map-generator-cgi.py"
 
-    class Config:
-        validate_all = True
+    model_config = ConfigDict(validate_default=True)
 
-    def gen_galaxy_image(self, req: MapGenRequest) -> Image:
+    def gen_galaxy_image(self, req: MapGenRequest) -> Image.Image:
         """Generate galaxy into an image."""
         gen_resp = requests.get(
-            f"{self.base_url}{self.req_path}", params=req.as_request()
+            f"{str(self.base_url).rstrip('/')}{self.req_path}",
+            params=req.as_request(),
         )
         soup = bs4.BeautifulSoup(gen_resp.content, "html.parser")
         gal_path = soup.img.get("src")[1:]

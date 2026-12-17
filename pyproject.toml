@@ -6,37 +6,36 @@ build-backend = "hatchling.build"
 name = "ti4_tg_bot"
 description = "Twilight Imperium: 4th Edition, bot for Telegram."
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.14"
 dynamic = ["version"]
 keywords = ["twilight-imperium", "telegram"]
 license = { file = "LICENSE" }
 authors = [{ name = "NowanIlfideme", email = "git@nowan.dev" }]
 
 dependencies = [
-    "aiogram~=3.1.1",
-    "pydantic>=2",
-    "pydantic-yaml~=1.2.0",
-    "typing_extensions>=4.5.0",
+    "aiogram>=3.34,<4",
+    "pydantic>=2.14,<3",
+    "pydantic-yaml>=1.8,<2",
+    "typing_extensions>=4.16",
     #
-    "Pillow~=10.0.1",
-    "requests~=2.31.0",
-    "beautifulsoup4~=4.12.2",
+    "Pillow>=13,<14",
+    "requests>=2.34,<3",
+    "beautifulsoup4>=4.15,<5",
 ]
 urls = { github = "https://github.com/NowanIlfideme/ti4-tg-bot" }
 
 [project.optional-dependencies]
 speedups = [
     "aiohttp[speedups]",
-    "aiodns",
-    "faust-cchardet",
-    "uvloop; sys_platform != 'win32'",
+    "aiodns>=4",
+    "uvloop>=0.24; sys_platform != 'win32'",
 ]
 
 [project.scripts]
 ti4tg = "ti4_tg_bot.main:main"
 
 [dependency-groups]
-dev = ["prek", "ruff", "ty", "pytest"]
+dev = ["prek>=0.6", "ruff>=0.17", "ty>=1.4", "pytest>=9"]
 
 # Build & versioning
 
@@ -53,11 +52,11 @@ packages = ["src/ti4_tg_bot"]
 
 [tool.ruff]
 line-length = 88
-target-version = "py310"
+target-version = "py314"
 
 [tool.ruff.lint]
 # Classic ruff defaults (pyflakes + basic pycodestyle), plus import sorting
 select = ["E4", "E7", "E9", "F", "I"]
 
 [tool.ty.environment]
-python-version = "3.10"
+python-version = "3.14"

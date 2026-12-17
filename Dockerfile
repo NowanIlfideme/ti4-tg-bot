@@ -1,4 +1,4 @@
-FROM ghcr.io/astral-sh/uv:python3.10-bookworm-slim
+FROM ghcr.io/astral-sh/uv:python3.14-trixie-slim
 
 # git lets hatch-vcs derive the version from the copied .git directory
 RUN apt-get update -y && apt-get install -y --no-install-recommends git \

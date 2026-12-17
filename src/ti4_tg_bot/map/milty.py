@@ -11,7 +11,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
-    FieldValidationInfo,
+    ValidationInfo,
     field_validator,
 )
 from pydantic_core import ValidationError
@@ -261,9 +261,7 @@ class MiltyDraftState(BaseModel):
         "player_names", "player_order", "player_slices", "player_factions", mode="after"
     )
     @classmethod
-    def _chk_player_idx(
-        cls, v: dict[int, Any], info: FieldValidationInfo
-    ) -> dict[int, Any]:
+    def _chk_player_idx(cls, v: dict[int, Any], info: ValidationInfo) -> dict[int, Any]:
         """Ensure player index is within the range."""
         n_players = info.data["n_players"]
         for k in v.keys():
@@ -338,7 +336,7 @@ class MiltyDraftState(BaseModel):
             res = cls(slices=slices, mecatol=tileset.mecatol)
         except ValidationError:
             # Retry again, starting with current retry level
-            logger.warn(f"Failed, trying again ({retries} retries left).")
+            logger.warning(f"Failed, trying again ({retries} retries left).")
             try:
                 res, rng = cls.make_random(
                     tileset=tileset,

@@ -1,7 +1,7 @@
 """Main logic."""
 
 import asyncio
-from datetime import datetime
+from datetime import UTC, datetime
 from random import Random
 
 from aiogram import Bot, Router
@@ -215,8 +215,8 @@ async def wait_until_users_add_me(bot: Bot, state: GlobalState, chat_id: int) ->
     This means that the bot can reply to the users.
     Bots can't initiate chats - it's a Telegram-side limitation to stop spam.
     """
-    time_start = datetime.utcnow()
-    while (datetime.utcnow() - time_start).total_seconds() < 60 * WAIT_MINS:
+    time_start = datetime.now(UTC)
+    while (datetime.now(UTC) - time_start).total_seconds() < 60 * WAIT_MINS:
         room = state.rooms.get(chat_id)
         # If room is canceled
         if room is None:
@@ -326,7 +326,7 @@ async def cmd_create_secret_only_pick(message: Message, bot: Bot) -> None:
         return
 
     # Set seed and RNG
-    seed = int(datetime.utcnow().timestamp() * 1000)
+    seed = int(datetime.now(UTC).timestamp() * 1000)
     rng = Random(seed)
     await message.answer(f"Using seed: {seed}")
     await message.answer_dice()
@@ -404,7 +404,7 @@ async def cmd_create_public_pick_ban(message: Message, bot: Bot) -> None:
         return
 
     # Set seed and RNG
-    seed = int(datetime.utcnow().timestamp() * 1000)
+    seed = int(datetime.now(UTC).timestamp() * 1000)
     rng = Random(seed)
     await message.answer(f"Using seed: {seed}")
     await message.answer_dice()
@@ -503,7 +503,7 @@ async def cmd_create_public_ban_pick(message: Message, bot: Bot) -> None:
         return
 
     # Set seed and RNG
-    seed = int(datetime.utcnow().timestamp() * 1000)
+    seed = int(datetime.now(UTC).timestamp() * 1000)
     rng = Random(seed)  # noqa
     await message.answer(f"Using seed: {seed}")
     await message.answer_dice()
