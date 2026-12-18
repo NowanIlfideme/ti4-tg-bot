@@ -17,6 +17,14 @@ factions:
     wiki: "https://twilight-imperium.fandom.com/wiki/The_Naaz-Rokha_Alliance"
   - name: "The Argent Flight"
     wiki: "https://twilight-imperium.fandom.com/wiki/The_Argent_Flight"
+  # Added by hand: the Council Keleres (Codex III) has no home tile of its own.
+  # It uses the home system of one of these factions that is not in play.
+  - name: "The Council Keleres"
+    wiki: "https://twilight-imperium.fandom.com/wiki/The_Council_Keleres"
+    home_options:
+      - "The Argent Flight"
+      - "The Mentak Coalition"
+      - "The Xxcha Kingdom"
 tiles:
   blue_tiles:
     - number: 59

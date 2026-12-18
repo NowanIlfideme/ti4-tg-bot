@@ -43,4 +43,8 @@ and tile images in `data/tiles/`.
 The expansion data was generated from the [AsyncTI4 bot's data](https://github.com/AsyncTI4/TI4_map_generator_bot),
 and the expansion tile images come from [KeeganW/ti4](https://github.com/KeeganW/ti4).
 
-Not included: hyperlanes, the Wormhole Nexus, the Fracture, and the Council Keleres (Codex).
+The Council Keleres (Codex III) comes with Prophecy of Kings.
+It has no home tile of its own: once factions are picked, the Keleres player chooses the home system
+of the Argent Flight, the Mentak Coalition or the Xxcha Kingdom, whichever is not in play.
+
+Not included: hyperlanes, the Wormhole Nexus, and the Fracture.

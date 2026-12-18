@@ -26,7 +26,7 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 from aiogram.utils.media_group import MediaGroupBuilder
 
 from ti4_tg_bot.data import GAME_PRESETS, load_game_info
-from ti4_tg_bot.data.models import Faction, GameInfo
+from ti4_tg_bot.data.models import Faction, GameInfo, Tile
 from ti4_tg_bot.map.annots import TextMapAnnotation
 from ti4_tg_bot.map.gen_helper import MAP_STRING_REGEX, MapGenHelper
 from ti4_tg_bot.map.milty import SliceRebalancer
@@ -345,6 +345,32 @@ class GlobalBackend(object):
             await msg.answer("Game setup is done, you may /start a new lobby.")
             del self.games[chat_id]
 
+    async def choose_faction_homes(
+        self, game: GameCurrState, user_order: list[User]
+    ) -> dict[UserID, Tile]:
+        """Get the home tile of each player's faction, once all have picked.
+
+        A faction that borrows a home (Council Keleres) chooses one of its options
+        whose faction is not in play.
+        """
+        info = game.mgh.game_info
+        taken = [game.factions[u.id].name for u in user_order]
+        res: dict[UserID, Tile] = {}
+        for user in user_order:
+            fac = game.factions[user.id]
+            if not fac.borrows_home:
+                res[user.id] = info.tiles.get_faction_home(fac.name)
+                continue
+            sel = await game.request_choice(
+                user,
+                f"Playing {fac.name}: choose whose home system to use:",
+                choices=info.free_home_options(fac.name, taken),
+                max_width=1,
+            )
+            taken.append(sel)
+            res[user.id] = info.tiles.get_faction_home(sel)
+        return res
+
     async def game_flow_a(self, chat_id: ChatID, leader: User):
         """Game flow A."""
         game = self.games[chat_id]
@@ -420,10 +446,13 @@ class GlobalBackend(object):
         # PICK factions
         await msg.answer(f"Picking factions in reverse order ({n_players} -> 1)")
         for user in user_order:
+            pickable = game.mgh.game_info.pickable_factions(
+                available_factions, [f.name for f in game.factions.values()]
+            )
             sel_fac = await game.request_choice(
                 user,
                 "Choose a faction to play:",
-                choices=list(available_factions),
+                choices=pickable,
                 max_width=2,
             )
             sel_fac_info = available_factions[sel_fac]
@@ -436,7 +465,7 @@ class GlobalBackend(object):
             for c, v in chosen_map.cells.items()
             if (isinstance(v, PlaceholderTile) and v.home_name is not None)
         }
-        fac_to_tile = {tile.race: tile for tile in game.mgh.game_info.tiles.home_tiles}
+        fac_homes = await self.choose_faction_homes(game, user_order)
 
         lines = ["Final Game Setup"]
         for i, user in enumerate(user_order):
@@ -444,7 +473,7 @@ class GlobalBackend(object):
             fac = game.factions[user.id]
 
             home_coord = home_coords[loc]
-            home_tile = fac_to_tile[fac.name]
+            home_tile = fac_homes[user.id]
             # Replce home tile and add annotation
             chosen_map.cells[home_coord] = home_tile
             chosen_map.annotations.append(  # TODO - consider replacing annotation?...
@@ -528,10 +557,13 @@ class GlobalBackend(object):
         # PICK factions
         await msg.answer(f"Picking factions in reverse order ({n_players} -> 1)")
         for user in reversed(user_order):
+            pickable = game.mgh.game_info.pickable_factions(
+                available_factions, [f.name for f in game.factions.values()]
+            )
             sel_fac = await game.request_choice(
                 user,
                 "Choose a faction to play:",
-                choices=list(available_factions),
+                choices=pickable,
                 max_width=2,
             )
             sel_fac_info = available_factions[sel_fac]
@@ -544,7 +576,7 @@ class GlobalBackend(object):
             for c, v in chosen_map.cells.items()
             if (isinstance(v, PlaceholderTile) and v.home_name is not None)
         }
-        fac_to_tile = {tile.race: tile for tile in game.mgh.game_info.tiles.home_tiles}
+        fac_homes = await self.choose_faction_homes(game, user_order)
 
         lines = ["Final Game Setup"]
         for i, user in enumerate(user_order):
@@ -552,7 +584,7 @@ class GlobalBackend(object):
             fac = game.factions[user.id]
 
             home_coord = home_coords[loc]
-            home_tile = fac_to_tile[fac.name]
+            home_tile = fac_homes[user.id]
             # Replce home tile and add annotation
             chosen_map.cells[home_coord] = home_tile
             chosen_map.annotations.append(  # TODO - consider replacing annotation?...
@@ -764,6 +796,17 @@ class GlobalBackend(object):
             )
             # Apply choice
             draft_state.apply_player_choice(current_player_num, choice_i)
+
+        # Factions that borrow a home (Council Keleres) choose it now
+        for player_num in draft_state.pending_home_choices:
+            fac = draft_state.factions[draft_state.player_factions[player_num]]
+            sel_home = await game.request_choice(
+                user_order[player_num],
+                f"Playing {fac.name}: choose whose home system to use:",
+                choices=draft_state.available_home_choices(player_num),
+                max_width=1,
+            )
+            draft_state.apply_home_choice(player_num, sel_home)
 
         # OK, we should be done
         draft_state.is_complete  # not correct for testing... lol

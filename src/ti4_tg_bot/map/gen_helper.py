@@ -183,12 +183,23 @@ class MapGenHelper(BaseModel):
         # Choose some factions
         rng = Random(seed)
         selected_factions = rng.sample(self.game_info.factions, k=n_factions)
-        selected_homes: list[Tile] = []
+        selected_homes: list[Tile | PlaceholderTile] = []
+        borrowable_homes: dict[str, Tile] = {}
         for fac in selected_factions:
-            selected_homes.append(self.game_info.tiles.get_faction_home(fac.name))
+            if fac.borrows_home:
+                # Chosen by the player after the draft (Council Keleres)
+                selected_homes.append(PlaceholderTile(home_name=fac.name))
+                for opt in fac.home_options:
+                    borrowable_homes[opt] = self.game_info.tiles.get_faction_home(opt)
+            else:
+                selected_homes.append(self.game_info.tiles.get_faction_home(fac.name))
         # Update draft state with the factions
         draft_state = draft_state.model_copy(
-            update=dict(factions=selected_factions, faction_homes=selected_homes)
+            update=dict(
+                factions=selected_factions,
+                faction_homes=selected_homes,
+                borrowable_homes=borrowable_homes,
+            )
         )
         return draft_state
 

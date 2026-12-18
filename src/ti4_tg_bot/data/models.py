@@ -157,6 +157,17 @@ class Faction(BaseModel):
 
     name: str
     wiki: HttpUrl
+    home_options: list[str] = []
+    """Factions whose home system this faction uses instead of its own.
+
+    Empty for almost every faction. The Council Keleres has no home tile:
+    it uses the home system of one of these factions that is not in play.
+    """
+
+    @property
+    def borrows_home(self) -> bool:
+        """Whether this faction uses another faction's home system."""
+        return len(self.home_options) > 0
 
 
 class PartialTileSet(BaseModel):
@@ -193,17 +204,60 @@ class GameInfo(BaseModel):
         """Faction names."""
         return [x.name for x in self.factions]
 
+    def get_faction(self, name: str) -> Faction:
+        """Get a faction by name."""
+        for fac in self.factions:
+            if fac.name == name:
+                return fac
+        raise ValueError(f"Unknown faction: {name}")
+
     @model_validator(mode="after")
     def _chk_faction_tiles(self) -> "GameInfo":
         """Ensure faction tiles correspond to the factions."""
         tile_races = {ht.race for ht in self.tiles.home_tiles}
-        fns = set(self.faction_names)
+        fns = {f.name for f in self.factions if not f.borrows_home}
         if tile_races != fns:
             raise ValueError(
                 f"Faction mismatch: {tile_races - fns}, {fns - tile_races}"
             )
+        for fac in self.factions:
+            bad = [o for o in fac.home_options if o not in fns]
+            if bad:
+                raise ValueError(
+                    f"{fac.name} borrows homes of factions without one: {bad}"
+                )
 
         return self
+
+    def free_home_options(
+        self, faction_name: str, in_play: Iterable[str] = ()
+    ) -> list[str]:
+        """Home options of a faction whose factions are not in play."""
+        taken = set(in_play)
+        return [
+            o for o in self.get_faction(faction_name).home_options if o not in taken
+        ]
+
+    def pickable_factions(
+        self, available: Iterable[str], picked: Iterable[str]
+    ) -> list[str]:
+        """Of the available factions, those that can be picked now.
+
+        Picking must leave every picked faction that borrows a home with a free
+        option, and a faction that borrows a home needs a free option itself.
+        """
+        picked = list(picked)
+        res: list[str] = []
+        for name in available:
+            after = [*picked, name]
+            ok = all(
+                self.free_home_options(f, after)
+                for f in after
+                if self.get_faction(f).borrows_home
+            )
+            if ok:
+                res.append(name)
+        return res
 
     @classmethod
     def combine(

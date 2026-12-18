@@ -206,7 +206,10 @@ class MiltyDraftState(BaseModel):
     n_players: Literal[6] = 6
     slices: Annotated[list[MiltyMapSlice], Field(min_length=6, max_length=6)]  # for now
     factions: list[Faction] = []
-    faction_homes: list[Tile] = []
+    faction_homes: list[Tile | PlaceholderTile] = []
+    """Home tile of each faction; a placeholder for one that borrows a home."""
+    borrowable_homes: dict[str, Tile] = {}
+    """Home tiles that factions which borrow a home (Council Keleres) may use."""
     mecatol: Tile  # just needed for display, yes it's hacky
 
     # Player choices
@@ -214,13 +217,64 @@ class MiltyDraftState(BaseModel):
     player_order: dict[int, int] = {}
     player_slices: dict[int, int] = {}
     player_factions: dict[int, int] = {}
+    player_borrowed_homes: dict[int, str] = {}
+    """For players whose faction borrows a home: whose home they chose."""
 
     # Other things needed
 
     @property
-    def player_homes(self) -> dict[int, Tile]:
-        """Create player homes from factions."""
-        return {k: self.faction_homes[v] for k, v in self.player_factions.items()}
+    def player_homes(self) -> dict[int, Tile | PlaceholderTile]:
+        """Create player homes from factions (placeholder if not yet chosen)."""
+        res: dict[int, Tile | PlaceholderTile] = {}
+        for k, v in self.player_factions.items():
+            if k in self.player_borrowed_homes:
+                res[k] = self.borrowable_homes[self.player_borrowed_homes[k]]
+            else:
+                res[k] = self.faction_homes[v]
+        return res
+
+    def _taken_homes(self, extra: Faction | None = None) -> set[str]:
+        """Factions whose home is in use: picked, or borrowed by another."""
+        names = {self.factions[v].name for v in self.player_factions.values()}
+        if extra is not None:
+            names.add(extra.name)
+        return names | set(self.player_borrowed_homes.values())
+
+    def _can_pick(self, faction: Faction) -> bool:
+        """Whether picking leaves every faction that borrows a home a free one."""
+        picked = [self.factions[v] for v in self.player_factions.values()]
+        taken = self._taken_homes(extra=faction)
+        return all(
+            any(o not in taken for o in f.home_options)
+            for f in [*picked, faction]
+            if f.borrows_home
+        )
+
+    @property
+    def pending_home_choices(self) -> list[int]:
+        """Players whose faction borrows a home they have not chosen yet."""
+        return [
+            k
+            for k, v in self.player_factions.items()
+            if self.factions[v].borrows_home and k not in self.player_borrowed_homes
+        ]
+
+    def available_home_choices(self, player_num: int) -> list[str]:
+        """Factions whose home the player may borrow."""
+        if player_num not in self.pending_home_choices:
+            return []
+        fac = self.factions[self.player_factions[player_num]]
+        taken = self._taken_homes()
+        return [o for o in fac.home_options if o not in taken]
+
+    def apply_home_choice(self, player_num: int, faction_name: str) -> None:
+        """Borrow the home of the given faction for the player."""
+        if faction_name not in self.available_home_choices(player_num):
+            raise ValueError(f"Can't choose the home of {faction_name!r}.")
+        self.player_borrowed_homes = {
+            **self.player_borrowed_homes,
+            player_num: faction_name,
+        }
 
     @property
     def available_seats(self) -> list[int]:
@@ -228,12 +282,13 @@ class MiltyDraftState(BaseModel):
         return [x for x in range(self.n_players) if x not in self.player_order.values()]
 
     @property
-    def available_factions(self) -> list[tuple[int, Faction, Tile]]:
+    def available_factions(self) -> list[tuple[int, Faction, Tile | PlaceholderTile]]:
         """Available factions (number, faction info, tile)."""
         indices = [
             x
             for x in range(len(self.factions))
             if x not in self.player_factions.values()
+            and self._can_pick(self.factions[x])
         ]
         return [(i, self.factions[i], self.faction_homes[i]) for i in indices]
 
@@ -253,12 +308,17 @@ class MiltyDraftState(BaseModel):
             == len(self.player_factions)
             == len(self.player_order)
             == len(self.player_slices)
-        )
+        ) and not self.pending_home_choices
 
     # Validators
 
     @field_validator(
-        "player_names", "player_order", "player_slices", "player_factions", mode="after"
+        "player_names",
+        "player_order",
+        "player_slices",
+        "player_factions",
+        "player_borrowed_homes",
+        mode="after",
     )
     @classmethod
     def _chk_player_idx(cls, v: dict[int, Any], info: ValidationInfo) -> dict[int, Any]:
