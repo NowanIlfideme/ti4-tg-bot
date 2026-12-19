@@ -4,22 +4,28 @@ import logging
 from collections import Counter
 from pathlib import Path
 from random import Random
-from typing import Annotated, Any, Literal, cast
+from typing import Annotated, Any, Literal
 
 from PIL.Image import Image
 from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    ValidationInfo,
     field_validator,
-    FieldValidationInfo,
 )
 from pydantic_core import ValidationError
 
-from ti4_tg_bot.data.models import Faction, Tile, TechSpecialty, TileSet, Wormhole
+from ti4_tg_bot.data.models import (
+    Faction,
+    TechSpecialty,
+    Tile,
+    TileColor,
+    TileSet,
+    Wormhole,
+)
 from ti4_tg_bot.map.hexes import HexCoord
-from ti4_tg_bot.map.ti4_map import TIMaybeMap, PlaceholderTile, TextMapAnnotation
-
+from ti4_tg_bot.map.ti4_map import PlaceholderTile, TextMapAnnotation, TIMaybeMap
 
 logger = logging.getLogger(__name__)
 
@@ -64,7 +70,6 @@ class ApproxValue(BaseModel):
 
 SkipValues = dict[TechSpecialty, float]
 DEFAULT_SKIP_VALUES: SkipValues = {
-    TechSpecialty.NO_TECH: 0,
     TechSpecialty.RED: 0.1,
     TechSpecialty.YELLOW: 0.15,
     TechSpecialty.GREEN: 0.2,
@@ -94,7 +99,7 @@ def evaluate_tile(
             v_res += ri / 2
             v_inf += ii / 2
         # Misc calculation
-        v_misc += skip_values.get(planet.tech, 0.0)
+        v_misc += sum(skip_values.get(tech, 0.0) for tech in planet.techs)
     return ApproxValue(
         eff_resources=v_res,
         eff_influence=v_inf,
@@ -201,7 +206,10 @@ class MiltyDraftState(BaseModel):
     n_players: Literal[6] = 6
     slices: Annotated[list[MiltyMapSlice], Field(min_length=6, max_length=6)]  # for now
     factions: list[Faction] = []
-    faction_homes: list[Tile] = []
+    faction_homes: list[Tile | PlaceholderTile] = []
+    """Home tile of each faction; a placeholder for one that borrows a home."""
+    borrowable_homes: dict[str, Tile] = {}
+    """Home tiles that factions which borrow a home (Council Keleres) may use."""
     mecatol: Tile  # just needed for display, yes it's hacky
 
     # Player choices
@@ -209,13 +217,64 @@ class MiltyDraftState(BaseModel):
     player_order: dict[int, int] = {}
     player_slices: dict[int, int] = {}
     player_factions: dict[int, int] = {}
+    player_borrowed_homes: dict[int, str] = {}
+    """For players whose faction borrows a home: whose home they chose."""
 
     # Other things needed
 
     @property
-    def player_homes(self) -> dict[int, Tile]:
-        """Create player homes from factions."""
-        return {k: self.faction_homes[v] for k, v in self.player_factions.items()}
+    def player_homes(self) -> dict[int, Tile | PlaceholderTile]:
+        """Create player homes from factions (placeholder if not yet chosen)."""
+        res: dict[int, Tile | PlaceholderTile] = {}
+        for k, v in self.player_factions.items():
+            if k in self.player_borrowed_homes:
+                res[k] = self.borrowable_homes[self.player_borrowed_homes[k]]
+            else:
+                res[k] = self.faction_homes[v]
+        return res
+
+    def _taken_homes(self, extra: Faction | None = None) -> set[str]:
+        """Factions whose home is in use: picked, or borrowed by another."""
+        names = {self.factions[v].name for v in self.player_factions.values()}
+        if extra is not None:
+            names.add(extra.name)
+        return names | set(self.player_borrowed_homes.values())
+
+    def _can_pick(self, faction: Faction) -> bool:
+        """Whether picking leaves every faction that borrows a home a free one."""
+        picked = [self.factions[v] for v in self.player_factions.values()]
+        taken = self._taken_homes(extra=faction)
+        return all(
+            any(o not in taken for o in f.home_options)
+            for f in [*picked, faction]
+            if f.borrows_home
+        )
+
+    @property
+    def pending_home_choices(self) -> list[int]:
+        """Players whose faction borrows a home they have not chosen yet."""
+        return [
+            k
+            for k, v in self.player_factions.items()
+            if self.factions[v].borrows_home and k not in self.player_borrowed_homes
+        ]
+
+    def available_home_choices(self, player_num: int) -> list[str]:
+        """Factions whose home the player may borrow."""
+        if player_num not in self.pending_home_choices:
+            return []
+        fac = self.factions[self.player_factions[player_num]]
+        taken = self._taken_homes()
+        return [o for o in fac.home_options if o not in taken]
+
+    def apply_home_choice(self, player_num: int, faction_name: str) -> None:
+        """Borrow the home of the given faction for the player."""
+        if faction_name not in self.available_home_choices(player_num):
+            raise ValueError(f"Can't choose the home of {faction_name!r}.")
+        self.player_borrowed_homes = {
+            **self.player_borrowed_homes,
+            player_num: faction_name,
+        }
 
     @property
     def available_seats(self) -> list[int]:
@@ -223,12 +282,13 @@ class MiltyDraftState(BaseModel):
         return [x for x in range(self.n_players) if x not in self.player_order.values()]
 
     @property
-    def available_factions(self) -> list[tuple[int, Faction, Tile]]:
+    def available_factions(self) -> list[tuple[int, Faction, Tile | PlaceholderTile]]:
         """Available factions (number, faction info, tile)."""
         indices = [
             x
             for x in range(len(self.factions))
             if x not in self.player_factions.values()
+            and self._can_pick(self.factions[x])
         ]
         return [(i, self.factions[i], self.faction_homes[i]) for i in indices]
 
@@ -248,17 +308,20 @@ class MiltyDraftState(BaseModel):
             == len(self.player_factions)
             == len(self.player_order)
             == len(self.player_slices)
-        )
+        ) and not self.pending_home_choices
 
     # Validators
 
     @field_validator(
-        "player_names", "player_order", "player_slices", "player_factions", mode="after"
+        "player_names",
+        "player_order",
+        "player_slices",
+        "player_factions",
+        "player_borrowed_homes",
+        mode="after",
     )
     @classmethod
-    def _chk_player_idx(
-        cls, v: dict[int, Any], info: FieldValidationInfo
-    ) -> dict[int, Any]:
+    def _chk_player_idx(cls, v: dict[int, Any], info: ValidationInfo) -> dict[int, Any]:
         """Ensure player index is within the range."""
         n_players = info.data["n_players"]
         for k in v.keys():
@@ -333,7 +396,7 @@ class MiltyDraftState(BaseModel):
             res = cls(slices=slices, mecatol=tileset.mecatol)
         except ValidationError:
             # Retry again, starting with current retry level
-            logger.warn(f"Failed, trying again ({retries} retries left).")
+            logger.warning(f"Failed, trying again ({retries} retries left).")
             try:
                 res, rng = cls.make_random(
                     tileset=tileset,
@@ -447,10 +510,10 @@ class MiltyDraftState(BaseModel):
             )
         for i, fac, home in fac_tuples:
             mmap = TIMaybeMap(
-                cells={(0, 0, 0): home},  # type: ignore
+                cells={HexCoord(root=(0, 0, 0)): home},
                 annotations=[
                     TextMapAnnotation(
-                        cell=(0, 0, 0),  # type: ignore
+                        cell=HexCoord(root=(0, 0, 0)),
                         offset=(0, 250),
                         text=fac.name,
                         font_size=50,
@@ -577,8 +640,8 @@ class SliceRebalancer(BaseModel):
             # Select random tiles
             t_small = rng.choice(smaller.tiles)
             t_large = rng.choice(larger.tiles)
-            # Skip red tiles (with 0 planets)... HACK: might not work for PoK
-            if (len(t_small.planets) == 0) or (len(t_large.planets) == 0):
+            # Only swap blue tiles (red tiles can have planets since PoK)
+            if (t_small.color != TileColor.BLUE) or (t_large.color != TileColor.BLUE):
                 continue
             # If they improve the metrics - swap them
             t_v_min = get_tile_quantity(t_small, qty_name)
@@ -608,7 +671,6 @@ class SliceRebalancer(BaseModel):
         to_fix: list[QtyName] = list(thresh_map)
         rng.shuffle(to_fix)
         for qty_name in to_fix:
-            qty_name: QtyName = cast(QtyName, qty_name)
             sl_order = sorted(
                 slices,
                 key=lambda x: get_slice_quantity(

@@ -4,6 +4,8 @@ import asyncio
 import logging
 
 from aiogram import Bot, Dispatcher
+from aiogram.client.default import DefaultBotProperties
+from aiogram.enums import ParseMode
 from aiogram.fsm.storage.memory import MemoryStorage
 
 from ti4_tg_bot.bot.lobby_logic import cmds, r_lobby
@@ -14,10 +16,10 @@ async def async_main() -> None:
     # Set up token
     try:
         with open("/run/secrets/tg_token") as f:
-            TOKEN = f.read()
+            TOKEN = f.read().strip()
     except Exception:
         with open("secret/tg_token") as f:
-            TOKEN = f.read()
+            TOKEN = f.read().strip()
 
     # Set up storage
     if True:
@@ -31,7 +33,7 @@ async def async_main() -> None:
     dp.include_router(r_lobby)
 
     # Initialize Bot instance with a default parse mode which will be passed to all API
-    bot = Bot(TOKEN, parse_mode="HTML")
+    bot = Bot(TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
 
     # Set commands
     await bot.set_my_commands([v for k, v in cmds.items()])

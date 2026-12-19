@@ -1,13 +1,13 @@
 """Logic for registering, entering and leaving lobbies."""
 
 import asyncio
-import tempfile
 import logging
+import re
+import tempfile
+from datetime import UTC, datetime
+from io import BytesIO
 from pathlib import Path
 from random import Random
-from datetime import datetime
-from io import BytesIO
-import re
 
 from aiogram import F, Router
 from aiogram.filters import Command, CommandStart
@@ -17,19 +17,20 @@ from aiogram.types import (
     BotCommand,
     BufferedInputFile,
     CallbackQuery,
-    Message,
-    User,
     Chat,
     FSInputFile,
+    Message,
+    User,
 )
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from aiogram.utils.media_group import MediaGroupBuilder
 
-from ti4_tg_bot.data.models import Faction
+from ti4_tg_bot.data import GAME_PRESETS, load_game_info
+from ti4_tg_bot.data.models import Faction, GameInfo, Tile
 from ti4_tg_bot.map.annots import TextMapAnnotation
-from ti4_tg_bot.map.gen_helper import MapGenHelper
+from ti4_tg_bot.map.gen_helper import MAP_STRING_REGEX, MapGenHelper
 from ti4_tg_bot.map.milty import SliceRebalancer
-from ti4_tg_bot.map.ti4_map import TIMaybeMap, PlaceholderTile
+from ti4_tg_bot.map.ti4_map import PlaceholderTile, TIMaybeMap
 
 logger = logging.getLogger(__name__)
 
@@ -48,7 +49,6 @@ r_lobby = Router()
 ChatID = int
 UserID = int
 
-MAP_STRING_REGEX = r"^\d{1,2}(?:\s\d{1,2}){35}$"
 DOWNSCALE_FACTOR = 2
 AVOID_REUPLOAD = False  # for now... TODO
 
@@ -114,12 +114,19 @@ def make_choices_kb(
 class GameCurrState(object):
     """Game state handler."""
 
-    def __init__(self, last_msg: Message, users: dict[UserID, User]) -> None:
+    def __init__(
+        self,
+        last_msg: Message,
+        users: dict[UserID, User],
+        game_info: GameInfo | None = None,
+    ) -> None:
         # Stuff
         self.last_msg = last_msg
         self.users = dict(users)
         #
         self.mgh = MapGenHelper()
+        if game_info is not None:
+            self.mgh.game_info = game_info
         self.queues: dict[UserID, asyncio.Queue[str]] = {}
         # State
         self.locations: dict[UserID, str] = {}
@@ -316,7 +323,14 @@ class GlobalBackend(object):
             del self.lobby_users[chat_id]
             # await game.start_game(leader=user)
 
-            # TEST choice
+            # Choose which expansions to play with
+            preset = await game.request_choice(
+                user,
+                "Which expansions are you playing with?",
+                list(GAME_PRESETS),
+                max_width=2,
+            )
+            game.mgh.game_info = load_game_info(GAME_PRESETS[preset])
 
             choice = await game.request_choice(user, FLOW_MSG, ["A", "B", "C"])
             if choice == "A":
@@ -331,6 +345,32 @@ class GlobalBackend(object):
             await msg.answer("Game setup is done, you may /start a new lobby.")
             del self.games[chat_id]
 
+    async def choose_faction_homes(
+        self, game: GameCurrState, user_order: list[User]
+    ) -> dict[UserID, Tile]:
+        """Get the home tile of each player's faction, once all have picked.
+
+        A faction that borrows a home (Council Keleres) chooses one of its options
+        whose faction is not in play.
+        """
+        info = game.mgh.game_info
+        taken = [game.factions[u.id].name for u in user_order]
+        res: dict[UserID, Tile] = {}
+        for user in user_order:
+            fac = game.factions[user.id]
+            if not fac.borrows_home:
+                res[user.id] = info.tiles.get_faction_home(fac.name)
+                continue
+            sel = await game.request_choice(
+                user,
+                f"Playing {fac.name}: choose whose home system to use:",
+                choices=info.free_home_options(fac.name, taken),
+                max_width=1,
+            )
+            taken.append(sel)
+            res[user.id] = info.tiles.get_faction_home(sel)
+        return res
+
     async def game_flow_a(self, chat_id: ChatID, leader: User):
         """Game flow A."""
         game = self.games[chat_id]
@@ -339,20 +379,20 @@ class GlobalBackend(object):
         # Generate and choose map...
         N_MAPS = 3
         await game.last_msg.answer("Generating map...")
-        map_pairs = [game.generate_map(f"map_{i+1}") for i in range(N_MAPS)]
+        map_pairs = [game.generate_map(f"map_{i + 1}") for i in range(N_MAPS)]
         map_grp = MediaGroupBuilder(caption="Map Options")
         for mp, fsif in map_pairs:
             map_grp.add_photo(fsif)
-        await msg.answer_media_group(media=map_grp.build())
+        await msg.answer_media_group(media=[*map_grp.build()])
         await msg.answer_poll(
             "Choose a map.",
-            options=[f"Map {i+1}" for i in range(N_MAPS)],
+            options=[f"Map {i + 1}" for i in range(N_MAPS)],
             is_anonymous=False,
         )
         sel_map_name = await game.request_choice(
             leader,
             "Which map was selected in the poll?",
-            [f"Map {i+1}" for i in range(N_MAPS)],
+            [f"Map {i + 1}" for i in range(N_MAPS)],
         )
         sel_map: int = int(sel_map_name[4:]) - 1
 
@@ -363,7 +403,7 @@ class GlobalBackend(object):
 
         # Create random order
         # Set seed and RNG
-        seed = int(datetime.utcnow().timestamp() * 1000)
+        seed = int(datetime.now(UTC).timestamp() * 1000)
         rng = Random(seed)
         logger.info(f"Using seed: {seed}")
         # await msg.answer_dice()
@@ -374,7 +414,7 @@ class GlobalBackend(object):
         await msg.answer(
             "\n".join(
                 ["Player order:"]
-                + [f"{i+1}. {user_att(u)}" for i, u in enumerate(user_order)]
+                + [f"{i + 1}. {user_att(u)}" for i, u in enumerate(user_order)]
             )
         )
 
@@ -406,10 +446,13 @@ class GlobalBackend(object):
         # PICK factions
         await msg.answer(f"Picking factions in reverse order ({n_players} -> 1)")
         for user in user_order:
+            pickable = game.mgh.game_info.pickable_factions(
+                available_factions, [f.name for f in game.factions.values()]
+            )
             sel_fac = await game.request_choice(
                 user,
                 "Choose a faction to play:",
-                choices=list(available_factions),
+                choices=pickable,
                 max_width=2,
             )
             sel_fac_info = available_factions[sel_fac]
@@ -422,7 +465,7 @@ class GlobalBackend(object):
             for c, v in chosen_map.cells.items()
             if (isinstance(v, PlaceholderTile) and v.home_name is not None)
         }
-        fac_to_tile = {tile.race: tile for tile in game.mgh.game_info.tiles.home_tiles}
+        fac_homes = await self.choose_faction_homes(game, user_order)
 
         lines = ["Final Game Setup"]
         for i, user in enumerate(user_order):
@@ -430,7 +473,7 @@ class GlobalBackend(object):
             fac = game.factions[user.id]
 
             home_coord = home_coords[loc]
-            home_tile = fac_to_tile[fac.name]
+            home_tile = fac_homes[user.id]
             # Replce home tile and add annotation
             chosen_map.cells[home_coord] = home_tile
             chosen_map.annotations.append(  # TODO - consider replacing annotation?...
@@ -443,7 +486,9 @@ class GlobalBackend(object):
             )
             # Add info
             fac_o = f'<a href="{fac.wiki}">{fac.name}</a>'
-            lines.append(f"{i+1}. {user_att(user)} at {loc} playing as <b>{fac_o}</b>")
+            lines.append(
+                f"{i + 1}. {user_att(user)} at {loc} playing as <b>{fac_o}</b>"
+            )
         lines.append("Have fun! Use /start to create a new lobby, if necessary.")
         # Save map file
         tmpdir = tempfile.TemporaryDirectory().__enter__()  # yeah I know, sue me
@@ -469,7 +514,7 @@ class GlobalBackend(object):
 
         # Create random order
         # Set seed and RNG
-        seed = int(datetime.utcnow().timestamp() * 1000)
+        seed = int(datetime.now(UTC).timestamp() * 1000)
         rng = Random(seed)
         logger.info(f"Using seed: {seed}")
         # await msg.answer_dice()
@@ -480,7 +525,7 @@ class GlobalBackend(object):
         await msg.answer(
             "\n".join(
                 ["Player order:"]
-                + [f"{i+1}. {user_att(u)}" for i, u in enumerate(user_order)]
+                + [f"{i + 1}. {user_att(u)}" for i, u in enumerate(user_order)]
             )
         )
 
@@ -512,10 +557,13 @@ class GlobalBackend(object):
         # PICK factions
         await msg.answer(f"Picking factions in reverse order ({n_players} -> 1)")
         for user in reversed(user_order):
+            pickable = game.mgh.game_info.pickable_factions(
+                available_factions, [f.name for f in game.factions.values()]
+            )
             sel_fac = await game.request_choice(
                 user,
                 "Choose a faction to play:",
-                choices=list(available_factions),
+                choices=pickable,
                 max_width=2,
             )
             sel_fac_info = available_factions[sel_fac]
@@ -528,7 +576,7 @@ class GlobalBackend(object):
             for c, v in chosen_map.cells.items()
             if (isinstance(v, PlaceholderTile) and v.home_name is not None)
         }
-        fac_to_tile = {tile.race: tile for tile in game.mgh.game_info.tiles.home_tiles}
+        fac_homes = await self.choose_faction_homes(game, user_order)
 
         lines = ["Final Game Setup"]
         for i, user in enumerate(user_order):
@@ -536,7 +584,7 @@ class GlobalBackend(object):
             fac = game.factions[user.id]
 
             home_coord = home_coords[loc]
-            home_tile = fac_to_tile[fac.name]
+            home_tile = fac_homes[user.id]
             # Replce home tile and add annotation
             chosen_map.cells[home_coord] = home_tile
             chosen_map.annotations.append(  # TODO - consider replacing annotation?...
@@ -549,7 +597,9 @@ class GlobalBackend(object):
             )
             # Add info
             fac_o = f'<a href="{fac.wiki}">{fac.name}</a>'
-            lines.append(f"{i+1}. {user_att(user)} at {loc} playing as <b>{fac_o}</b>")
+            lines.append(
+                f"{i + 1}. {user_att(user)} at {loc} playing as <b>{fac_o}</b>"
+            )
         lines.append("Have fun! Use /start to create a new lobby, if necessary.")
         # Save map file
         tmpdir = tempfile.TemporaryDirectory().__enter__()  # yeah I know, sue me
@@ -569,23 +619,25 @@ class GlobalBackend(object):
 
         # Prepare map generator
         gen = game.mgh
-        tileset = gen.game_info.tiles
 
         # Select how many factions to add
         opts_n_factions = range(6, len(gen.game_info.factions) + 1)
         choice_raw_n_factions = await game.request_choice(
-            leader, "How many factions to add?", [str(x) for x in opts_n_factions]
+            leader,
+            "How many factions to add?",
+            [str(x) for x in opts_n_factions],
+            max_width=6,
         )
         choice_n_factions = int(choice_raw_n_factions)
 
         # Create random order
         # Set seed and RNG
-        seed = int(datetime.utcnow().timestamp() * 1000)
+        seed = int(datetime.now(UTC).timestamp() * 1000)
         rng = Random(seed)
         map_seed = rng.randint(1, 123456789)
         logger.info(f"Main seed: {seed}")
         logger.info(f"Map seed: {map_seed}")
-        last_msg = await msg.answer(f"Map seed: {map_seed}\nGenerating draft...")
+        await msg.answer(f"Map seed: {map_seed}\nGenerating draft...")
 
         # Create order
         n_players = len(game.users)
@@ -660,9 +712,9 @@ class GlobalBackend(object):
             player_info: list[str] = []
             for i, u in enumerate(user_order):
                 if i == current_player_num:
-                    pi_str = f"{i+1}. <b>{user_att(u)}</b>:"
+                    pi_str = f"{i + 1}. <b>{user_att(u)}</b>:"
                 else:
-                    pi_str = f"{i+1}. {u.full_name}:"
+                    pi_str = f"{i + 1}. {u.full_name}:"
                 pi_fac = draft_state.player_factions.get(i)
                 if pi_fac is not None:
                     pi_str += f" as <i>{draft_state.factions[pi_fac].name}</i>"
@@ -717,7 +769,7 @@ class GlobalBackend(object):
 
             # Send media group
             media_messages = await msg.answer_media_group(
-                media=media_group.build(),
+                media=[*media_group.build()],
                 disable_notification=True,
             )
             if AVOID_REUPLOAD:
@@ -745,6 +797,17 @@ class GlobalBackend(object):
             # Apply choice
             draft_state.apply_player_choice(current_player_num, choice_i)
 
+        # Factions that borrow a home (Council Keleres) choose it now
+        for player_num in draft_state.pending_home_choices:
+            fac = draft_state.factions[draft_state.player_factions[player_num]]
+            sel_home = await game.request_choice(
+                user_order[player_num],
+                f"Playing {fac.name}: choose whose home system to use:",
+                choices=draft_state.available_home_choices(player_num),
+                max_width=1,
+            )
+            draft_state.apply_home_choice(player_num, sel_home)
+
         # OK, we should be done
         draft_state.is_complete  # not correct for testing... lol
         try:
@@ -759,7 +822,7 @@ class GlobalBackend(object):
         result_mg.add_photo(
             prep_map_img(map_title="Final Map", filename=f"{chat_id}/map_final.png")
         )
-        await msg.answer_media_group(result_mg.build())
+        await msg.answer_media_group([*result_mg.build()])
         # One more, to avoid exiting the loop while still uploading
         await msg.answer("Have fun!")
 
@@ -787,12 +850,21 @@ async def set_map_string(message: Message):
     qq = game.queues.get(user.id)
     if qq is None:
         return
-    map_str = message.text.lstrip("/mapstr ").strip()
-    if re.match(MAP_STRING_REGEX, map_str):
-        await message.answer("Map string accepted.")
-        await qq.put(map_str)
-    else:
+    map_str = message.text.removeprefix("/mapstr").strip()
+    if not re.match(MAP_STRING_REGEX, map_str):
         await message.answer("Improper map string, ignoring.")
+        return
+    tileset = game.mgh.game_info.tiles
+    known = {t.number for t in tileset.all_tiles} | {0}
+    unknown = sorted({int(x) for x in map_str.split()} - known)
+    if unknown:
+        await message.answer(
+            "Map string uses tiles not in the selected expansions: "
+            + ", ".join(str(x) for x in unknown)
+        )
+        return
+    await message.answer("Map string accepted.")
+    await qq.put(map_str)
 
 
 @r_lobby.message(CommandStart())

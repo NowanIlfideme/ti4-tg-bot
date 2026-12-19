@@ -3,7 +3,7 @@
 import logging
 import re
 from pathlib import Path
-from random import Random, shuffle
+from random import Random
 from typing import Literal
 
 from PIL.Image import Image
@@ -16,14 +16,14 @@ from ti4_tg_bot.map.annots import TextMapAnnotation
 from ti4_tg_bot.map.hexes import HexCoord, get_spiral
 from ti4_tg_bot.map.milty import MiltyDraftState, SliceRebalancer
 from ti4_tg_bot.map.ti4_layout import TILayout, YamlTILayout
-from ti4_tg_bot.map.ti4_map import TIMaybeMap, PlaceholderTile
+from ti4_tg_bot.map.ti4_map import PlaceholderTile, TIMaybeMap
 
 logger = logging.getLogger(__name__)
 
 PATH_IMGS = Path(__file__).resolve().parents[3] / "data/tiles"
 PATH_LAYOUTS = Path(__file__).resolve().parents[3] / "data/layouts"
 
-MAP_STRING_REGEX = r"^\d{1,2}(?:\s\d{1,2}){35}$"
+MAP_STRING_REGEX = r"^\d{1,3}(?:\s\d{1,3}){35}$"
 
 
 class MapGenHelper(BaseModel):
@@ -62,7 +62,9 @@ class MapGenHelper(BaseModel):
             raise ValueError("Bad map string.")
 
         # Get spiral coord
-        tile_nums = [18] + [int(x) for x in map_string.split()]
+        tile_nums = [self.game_info.tiles.mecatol.number] + [
+            int(x) for x in map_string.split()
+        ]
         coord_to_num: dict[HexCoord, int] = {}
         for coord, tn in zip(get_spiral(), tile_nums):
             coord_to_num[coord] = tn
@@ -139,7 +141,7 @@ class MapGenHelper(BaseModel):
         if map_title is not None:
             anns.append(
                 TextMapAnnotation(
-                    cell=(0, 0, 0),  # type: ignore
+                    cell=HexCoord(root=(0, 0, 0)),
                     text=map_title,
                     font_size=120,
                     offset=(0, -200),
@@ -181,12 +183,23 @@ class MapGenHelper(BaseModel):
         # Choose some factions
         rng = Random(seed)
         selected_factions = rng.sample(self.game_info.factions, k=n_factions)
-        selected_homes: list[Tile] = []
+        selected_homes: list[Tile | PlaceholderTile] = []
+        borrowable_homes: dict[str, Tile] = {}
         for fac in selected_factions:
-            selected_homes.append(self.game_info.tiles.get_faction_home(fac.name))
+            if fac.borrows_home:
+                # Chosen by the player after the draft (Council Keleres)
+                selected_homes.append(PlaceholderTile(home_name=fac.name))
+                for opt in fac.home_options:
+                    borrowable_homes[opt] = self.game_info.tiles.get_faction_home(opt)
+            else:
+                selected_homes.append(self.game_info.tiles.get_faction_home(fac.name))
         # Update draft state with the factions
         draft_state = draft_state.model_copy(
-            update=dict(factions=selected_factions, faction_homes=selected_homes)
+            update=dict(
+                factions=selected_factions,
+                faction_homes=selected_homes,
+                borrowable_homes=borrowable_homes,
+            )
         )
         return draft_state
 

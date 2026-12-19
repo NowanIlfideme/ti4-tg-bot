@@ -1,13 +1,13 @@
 """Layout for a TI4 map (to generate)."""
 
+from pydantic import BaseModel, Field, TypeAdapter, ValidationInfo, field_validator
 from typing_extensions import Annotated
-from pydantic import BaseModel, Field, TypeAdapter, FieldValidationInfo, field_validator
 
-from ti4_tg_bot.data.models import GameInfo
+from ti4_tg_bot.data.models import MECATOL_TILE_NUMBERS, GameInfo, Tile
+
 from .annots import TextMapAnnotation
 from .hexes import HexCoord
-from .ti4_map import TIMaybeMap, PlaceholderTile
-
+from .ti4_map import PlaceholderTile, TIMaybeMap
 
 N_MIN_PLAYERS = 1  # FIXME at least 3 players
 
@@ -42,7 +42,7 @@ class TILayout(BaseModel):
     @field_validator("home_tiles", mode="after")
     @classmethod
     def _check_home_tiles(
-        cls, v: list[HexCoord], info: FieldValidationInfo
+        cls, v: list[HexCoord], info: ValidationInfo
     ) -> list[HexCoord]:
         """Ensure home tiles are correct."""
         players = info.data["players"]
@@ -52,7 +52,7 @@ class TILayout(BaseModel):
 
     def to_maybe_map(self, game_info: GameInfo) -> TIMaybeMap:
         """Convert to map."""
-        cells = {}
+        cells: dict[HexCoord, Tile | PlaceholderTile] = {}
         annotations: list[TextMapAnnotation] = []
         num_to_tile = {x.number: x for x in game_info.tiles.all_tiles}
         # Set free tiles
@@ -72,7 +72,11 @@ class TILayout(BaseModel):
             )
         # Set fixed tiles
         for coord, tile_num in self.fixed_tiles.items():
-            cells[coord] = num_to_tile[tile_num]
+            if tile_num in MECATOL_TILE_NUMBERS:
+                # Use whichever Mecatol Rex the selected expansions provide
+                cells[coord] = game_info.tiles.mecatol
+            else:
+                cells[coord] = num_to_tile[tile_num]
         return TIMaybeMap(cells=cells, annotations=annotations)
 
 
@@ -100,12 +104,14 @@ class YamlTILayout(BaseModel):
     def fix_layout(self) -> TILayout:
         """Convert to proper layout."""
         fixed_tiles = {to_coord(ft.at): ft.number for ft in self.fixed_tiles}
-        home_tiles = []
-        for ht in self.home_tiles:
+        home_tiles: list[CoordWithAnnotation] = []
+        for i, ht in enumerate(self.home_tiles):
             if isinstance(ht, CoordWithAnnotation):
                 home_tiles.append(ht)
-            else:
-                home_tiles.append(to_coord(ht))
+            else:  # bare coordinate: name homes A, B, C, ...
+                home_tiles.append(
+                    CoordWithAnnotation(at=to_coord(ht), name=chr(ord("A") + i))
+                )
         free_tiles = [to_coord(ft) for ft in self.free_tiles]
         return TILayout(
             name=self.name,
@@ -118,7 +124,7 @@ class YamlTILayout(BaseModel):
     @field_validator("home_tiles", mode="after")
     @classmethod
     def _check_home_tiles(
-        cls, v: list[CoordLike], info: FieldValidationInfo
+        cls, v: list[CoordLike], info: ValidationInfo
     ) -> list[CoordLike]:
         """Ensure home tiles are correct."""
         players = info.data["players"]

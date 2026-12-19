@@ -1,0 +1,251 @@
+# Generated from the AsyncTI4 bot's data (github.com/AsyncTI4/TI4_map_generator_bot).
+name: "Prophecy of Kings"
+expansion: POK
+requires: []
+factions:
+  - name: "The Mahact Gene-Sorcerers"
+    wiki: "https://twilight-imperium.fandom.com/wiki/The_Mahact_Gene-Sorcerers"
+  - name: "The Nomad"
+    wiki: "https://twilight-imperium.fandom.com/wiki/The_Nomad"
+  - name: "The Vuil'raith Cabal"
+    wiki: "https://twilight-imperium.fandom.com/wiki/The_Vuil%27raith_Cabal"
+  - name: "The Titans of Ul"
+    wiki: "https://twilight-imperium.fandom.com/wiki/The_Titans_of_Ul"
+  - name: "The Empyrean"
+    wiki: "https://twilight-imperium.fandom.com/wiki/The_Empyrean"
+  - name: "The Naaz-Rokha Alliance"
+    wiki: "https://twilight-imperium.fandom.com/wiki/The_Naaz-Rokha_Alliance"
+  - name: "The Argent Flight"
+    wiki: "https://twilight-imperium.fandom.com/wiki/The_Argent_Flight"
+  # Added by hand: the Council Keleres (Codex III) has no home tile of its own.
+  # It uses the home system of one of these factions that is not in play.
+  - name: "The Council Keleres"
+    wiki: "https://twilight-imperium.fandom.com/wiki/The_Council_Keleres"
+    home_options:
+      - "The Argent Flight"
+      - "The Mentak Coalition"
+      - "The Xxcha Kingdom"
+tiles:
+  blue_tiles:
+    - number: 59
+      planets:
+        - name: "Archon Vail"
+          resources: 1
+          influence: 3
+          traits: [HAZARDOUS]
+          techs: [BLUE]
+    - number: 60
+      planets:
+        - name: "Perimeter"
+          resources: 2
+          influence: 1
+          traits: [INDUSTRIAL]
+    - number: 61
+      planets:
+        - name: "Ang"
+          resources: 2
+          influence: 0
+          traits: [INDUSTRIAL]
+          techs: [RED]
+    - number: 62
+      planets:
+        - name: "Sem-Lore"
+          resources: 3
+          influence: 2
+          traits: [CULTURAL]
+          techs: [YELLOW]
+    - number: 63
+      planets:
+        - name: "Vorhal"
+          resources: 0
+          influence: 2
+          traits: [CULTURAL]
+          techs: [GREEN]
+    - number: 64
+      wormhole: BETA
+      planets:
+        - name: "Atlas"
+          resources: 3
+          influence: 1
+          traits: [HAZARDOUS]
+    - number: 65
+      planets:
+        - name: "Primor"
+          resources: 2
+          influence: 1
+          traits: [CULTURAL]
+          legendary: true
+    - number: 66
+      planets:
+        - name: "Hope's End"
+          resources: 3
+          influence: 0
+          traits: [HAZARDOUS]
+          legendary: true
+    - number: 69
+      planets:
+        - name: "Accoen"
+          resources: 2
+          influence: 3
+          traits: [INDUSTRIAL]
+        - name: "Jeol Ir"
+          resources: 2
+          influence: 3
+          traits: [INDUSTRIAL]
+    - number: 70
+      planets:
+        - name: "Kraag"
+          resources: 2
+          influence: 1
+          traits: [HAZARDOUS]
+        - name: "Siig"
+          resources: 0
+          influence: 2
+          traits: [HAZARDOUS]
+    - number: 71
+      planets:
+        - name: "Ba'kal"
+          resources: 3
+          influence: 2
+          traits: [INDUSTRIAL]
+        - name: "Alio Prima"
+          resources: 1
+          influence: 1
+          traits: [CULTURAL]
+    - number: 72
+      planets:
+        - name: "Lisis"
+          resources: 2
+          influence: 2
+          traits: [INDUSTRIAL]
+        - name: "Velnor"
+          resources: 2
+          influence: 1
+          traits: [INDUSTRIAL]
+          techs: [RED]
+    - number: 73
+      planets:
+        - name: "Cealdri"
+          resources: 0
+          influence: 2
+          traits: [CULTURAL]
+          techs: [YELLOW]
+        - name: "Xanhact"
+          resources: 0
+          influence: 1
+          traits: [HAZARDOUS]
+    - number: 74
+      planets:
+        - name: "Vega Major"
+          resources: 2
+          influence: 1
+          traits: [CULTURAL]
+        - name: "Vega Minor"
+          resources: 1
+          influence: 2
+          traits: [CULTURAL]
+          techs: [BLUE]
+    - number: 75
+      planets:
+        - name: "Loki"
+          resources: 1
+          influence: 2
+          traits: [CULTURAL]
+        - name: "Abaddon"
+          resources: 1
+          influence: 0
+          traits: [CULTURAL]
+        - name: "Ashtroth"
+          resources: 2
+          influence: 0
+          traits: [HAZARDOUS]
+    - number: 76
+      planets:
+        - name: "Rigel III"
+          resources: 1
+          influence: 1
+          traits: [INDUSTRIAL]
+          techs: [GREEN]
+        - name: "Rigel II"
+          resources: 1
+          influence: 2
+          traits: [INDUSTRIAL]
+        - name: "Rigel I"
+          resources: 0
+          influence: 1
+          traits: [HAZARDOUS]
+  red_tiles:
+    - number: 67
+      anomalies: [GRAVITY_RIFT]
+      planets:
+        - name: "Cormund"
+          resources: 2
+          influence: 0
+          traits: [HAZARDOUS]
+    - number: 68
+      anomalies: [NEBULA]
+      planets:
+        - name: "Everra"
+          resources: 3
+          influence: 1
+          traits: [CULTURAL]
+    - number: 77
+    - number: 78
+    - number: 79
+      wormhole: ALPHA
+      anomalies: [ASTEROID_FIELD]
+    - number: 80
+      anomalies: [SUPERNOVA]
+  home_tiles:
+    - number: 52
+      race: "The Mahact Gene-Sorcerers"
+      planets:
+        - name: "Ixth"
+          resources: 3
+          influence: 5
+    - number: 53
+      race: "The Nomad"
+      planets:
+        - name: "Arcturus"
+          resources: 4
+          influence: 4
+    - number: 54
+      race: "The Vuil'raith Cabal"
+      planets:
+        - name: "Acheron"
+          resources: 4
+          influence: 0
+    - number: 55
+      race: "The Titans of Ul"
+      planets:
+        - name: "Elysium"
+          resources: 4
+          influence: 1
+    - number: 56
+      race: "The Empyrean"
+      anomalies: [NEBULA]
+      planets:
+        - name: "The Dark"
+          resources: 3
+          influence: 4
+    - number: 57
+      race: "The Naaz-Rokha Alliance"
+      planets:
+        - name: "Naazir"
+          resources: 2
+          influence: 1
+        - name: "Rokha"
+          resources: 1
+          influence: 2
+    - number: 58
+      race: "The Argent Flight"
+      planets:
+        - name: "Valk"
+          resources: 2
+          influence: 0
+        - name: "Ylir"
+          resources: 0
+          influence: 2
+        - name: "Avar"
+          resources: 1
+          influence: 1

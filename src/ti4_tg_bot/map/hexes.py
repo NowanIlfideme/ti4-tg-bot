@@ -1,10 +1,17 @@
 """Hexagonal map definition."""
 
 from math import sqrt
-from typing import Any, Generic, TypeVar, Literal
+from typing import Any, Generic, Literal, TypeVar
 
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    RootModel,
+    computed_field,
+    model_validator,
+)
 from typing_extensions import Annotated
-from pydantic import BaseModel, RootModel, model_validator, Field, computed_field
 
 
 class HexCoord(RootModel[tuple[int, int, int]]):
@@ -13,9 +20,7 @@ class HexCoord(RootModel[tuple[int, int, int]]):
     https://www.redblobgames.com/grids/hexagons/#coordinates
     """
 
-    model_config = {"frozen": True}
-
-    root: tuple[int, int, int]
+    model_config = ConfigDict(frozen=True)
 
     @property
     def q(self) -> int:
@@ -52,14 +57,14 @@ class HexCoord(RootModel[tuple[int, int, int]]):
 
     # Comparison operations
 
-    def __eq__(self, rhs: "HexCoord") -> bool:
-        if isinstance(rhs, HexCoord):
-            return self.root == rhs.root
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, HexCoord):
+            return self.root == other.root
         return NotImplemented
 
-    def __ne__(self, rhs: "HexCoord") -> bool:
-        if isinstance(rhs, HexCoord):
-            return self.root != rhs.root
+    def __ne__(self, other: object) -> bool:
+        if isinstance(other, HexCoord):
+            return self.root != other.root
         return NotImplemented
 
     # Vector operations
